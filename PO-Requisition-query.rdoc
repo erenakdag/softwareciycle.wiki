@@ -1,0 +1,34 @@
+SELECT   DISTINCT HED1.CREATION_DATE Tarih, 
+                    hed1.SEGMENT1 Request, 
+                    (SELECT   hr.name
+                    FROM   hr.hr_all_organization_units hr 
+                    WHERE   lin1.SOURCE_ORGANIZATION_ID = hr.organization_ID 
+                    AND hr.date_to IS NULL) a,
+                    (SELECT   hr2.name 
+                    FROM   apps.hr_all_organization_units hr2 
+                    WHERE   lin1.DELIVER_TO_LOCATION_ID = hr2.LOCATION_ID 
+                    AND hr2.date_to IS NULL) Receiver, 
+                    (SELECT   order_number || ' - ' || attribute1 
+                    FROM   ont.OE_ORDER_HEADERS_all ord 
+                    wHERE   ord.SOURCE_DOCUMENT_ID = hed1.REQUISITION_HEADER_ID 
+                    AND ord.org_id = 
+                    (SELECT   ood.operating_unit 
+                    FROM   apps.org_organization_definitions ood 
+                    WHERE   ood.organization_id = 
+                    lin1.source_organization_id))b, 
+                    (SELECT   DISTINCT wnd.name || ' - ' || wnd.STATUS_CODE 
+                    FROM   apps.WSH_DELIVERABLES_V wd, wsh.wsh_new_deliveries wnd 
+                    WHERE   wd.DELIVERY_ID = wnd.DELIVERY_ID AND ROWNUM = 1 
+                    AND wd.SOURCE_HEADER_ID = 
+                    (SELECT   HEADER_ID 
+                    FROM   ont.OE_ORDER_HEADERS_all ord 
+                    WHERE   ord.SOURCE_DOCUMENT_ID = 
+                    hed1.REQUISITION_HEADER_ID 
+                    AND ord.org_id = 
+                    (SELECT   ood.operating_unit 
+                    FROM   apps.org_organization_definitions ood 
+                    WHERE   ood.organization_id = lin1.source_organization_id))) c
+ FROM   po.po_requisition_headers_all hed1, po.po_requisition_lines_all lin1 
+ WHERE hed1.REQUISITION_HEADER_ID = lin1.REQUISITION_HEADER_ID 
+        and lin1.SOURCE_ORGANIZATION_ID= 4024
+        AND HED1.CREATION_DATE between '30-04-2013' and SYSDATE+1 
