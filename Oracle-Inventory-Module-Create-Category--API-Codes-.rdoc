@@ -1,4 +1,3 @@
-Welcome to the softwareciycle wiki!
 
 Oracle Inventory Module Create Category  API Codes- 
 
