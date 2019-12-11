@@ -1,5 +1,5 @@
 SELECT 
-    rctt.name fatura_tipi,
+    rctt.name invoice_type,
     (Select (select gcc.CONCATENATED_SEGMENTS 
               from gl_code_combinations_kfv gcc 
              where gcc.CODE_COMBINATION_ID = rctl_gl.CODE_COMBINATION_ID) 
@@ -7,7 +7,7 @@ SELECT
       where 1=1
         and rctl_gl.CUSTOMER_TRX_LINE_ID =rctl1.CUSTOMER_TRX_LINE_ID --13178941 --
         and rctl_gl.ACCOUNT_CLASS = 'REV'
-        and rownum = 1) Gelir_Hesap,
+        and rownum = 1) Income_account,
     DECODE (rctt.type,
                'INV', 'FATURA',
                'GUAR', 'TEMINAT',
