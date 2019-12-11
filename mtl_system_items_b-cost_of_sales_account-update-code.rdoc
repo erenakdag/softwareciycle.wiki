@@ -1,0 +1,42 @@
+update inv.mtl_system_items_b msix  set
+msix.cost_of_sales_account=decode ( (select  apps.Fnd_Flex_Ext.get_ccid ('SQLGL','GL#',
+                                                                 (select GSB.CHART_OF_ACCOUNTS_ID from GL.GL_SETS_OF_BOOKS gsb where GSB.SET_OF_BOOKS_ID =
+                                                                        (select OOD.SET_OF_BOOKS_ID from apps.org_organization_definitions ood
+                                                                         where ood.organization_id = msix.organization_id) ) , 
+                                                                 TO_CHAR (SYSDATE, 'DD-MON-YYYY'),
+                                                                 (select gcc.segment1||'.'||
+                                                                         gcc.segment2||'.'|| 
+                                                                         gcc.segment3||'.'||
+                                                                         gcc.segment4||'.'||
+                                                                         gcc.segment5||'.'||
+                                                                         gcc.segment6||'.'||
+                                                                         'A01'||'.'||
+                                                                         gcc.segment8||'.'||
+                                                                         gcc.segment9||'.'||
+                                                                         gcc.segment10
+                                                                    from gl.gl_code_combinations gcc 
+                                                                   where GCC.CODE_COMBINATION_ID = msix.cost_of_sales_account)
+                                                                )
+                                                          from   dual ),0,MSIx.cost_of_sales_account,(select  apps.Fnd_Flex_Ext.get_ccid ('SQLGL', 
+                                                                 'GL#',
+                                                                 (select GSB.CHART_OF_ACCOUNTS_ID from GL.GL_SETS_OF_BOOKS gsb where GSB.SET_OF_BOOKS_ID =
+                                                                        (select OOD.SET_OF_BOOKS_ID from apps.org_organization_definitions ood
+                                                                         where ood.organization_id = msix.organization_id) ) , 
+                                                                 TO_CHAR (SYSDATE, 'DD-MON-YYYY'),
+                                                                 (select gcc.segment1||'.'||
+                                                                         gcc.segment2||'.'|| 
+                                                                         gcc.segment3||'.'||
+                                                                         gcc.segment4||'.'||
+                                                                         gcc.segment5||'.'||
+                                                                         gcc.segment6||'.'||
+                                                                         gcc.segment7||'.'||
+                                                                         gcc.segment8||'.'||
+                                                                         gcc.segment9||'.'||
+                                                                         gcc.segment10
+                                                                    from gl.gl_code_combinations gcc 
+                                                                   where GCC.CODE_COMBINATION_ID = msix.cost_of_sales_account)
+                                                                )
+                                                          from   dual )
+                                                          )where msix.organization_id in(105,2164)  -- org_organization_definitions
+  and msix.inventory_item_id in (select inventory_item_id  from mtl_system_items_b 
+  where organization_id=111 and segment1||'.'||segment2||'.'||segment3 in(select segment1 from herit004.tanimguncel where segment3='A01' ))
