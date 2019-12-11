@@ -1,0 +1,57 @@
+INSERT INTO apps.mtl_transactions_interface mti						
+            (mti.transaction_interface_id,
+			 mti.source_code,			
+			 mti.process_flag, 			
+			 mti.transaction_mode, 			
+			 mti.lock_flag,			
+			 mti.source_header_id, 			
+			 mti.source_line_id, 			
+			 mti.inventory_item_id,			
+			 mti.organization_id,			
+			 mti.transaction_quantity,			
+			 mti.primary_quantity, 			
+			 mti.transaction_uom,			
+			 mti.transaction_date, 			
+			 mti.subinventory_code,			
+			 mti.transaction_source_type_id, 			
+			 mti.transaction_action_id,			
+			 mti.transaction_type_id, 			
+			 mti.transaction_reference,			
+			 mti.last_update_date, 			
+			 mti.last_updated_by, 			
+			 mti.creation_date,			
+			 mti.created_by, 			
+			 mti.transfer_organization,			
+			 mti.transfer_subinventory			
+            )		
+             select 
+             inv.mtl_material_transactions_s.NEXTVAL, 
+             'SERI SONU DEPO TRN',
+             1,                         --                 mti.process_flag, 
+             3,                         --                 mti.transaction_mode, 
+             2,                             --                  mti.lock_flag,
+             -1,                          --                 mti.source_header_id, 
+             1,                         --                  mti.source_line_id,
+             l.urun_kodu,
+             :organization_id,
+             l.adet*-1,
+             l.adet*-1,
+             'AD',                        --                   mti.transaction_uom,
+             '10.03.2014',
+             :Kaynak_Subinvnetory,        --                  mti.subinventory_code,
+             13,                         --                 mti.transaction_source_type_id, 
+             2,                         --                  mti.transaction_action_id,
+             2,                          --                 mti.transaction_type_id,
+             :Transaction_refferens,    --                  mti.transaction_reference,
+             SYSDATE,                     --                 mti.last_update_date, 
+             1111,                         --                  mti.last_updated_by, 
+             SYSDATE,                     --                    mti.creation_date,
+             1111,                          --                 mti.created_by, 
+             :organization_id ,        --                  mti.transfer_organization,
+             :Hedef_subinventory        --                 mti.transfer_subinventory 
+             --
+              from xxxt.xxxt_rfid_kod_listesi l --- CUSTOM TABLE
+             where terminal=888	
+             and okundu='SSONU'
+             
+            
