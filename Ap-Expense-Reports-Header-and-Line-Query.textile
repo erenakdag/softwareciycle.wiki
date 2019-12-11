@@ -1,0 +1,33 @@
+select rowid ,aerl.*
+from ap.ap_expense_report_lines_all aerl   
+where 1=1
+and aerl.REPORT_HEADER_ID in (select AERH.REPORT_HEADER_ID
+                                from ap.ap_expense_report_headers_all aerh  
+                               where aerh.SET_OF_BOOKS_ID = :sob
+                                 and aerh.INVOICE_NUM like  :invoice_num ||'%'
+                            )
+
+        SELECT (select (select (select upper(ood.organization_name) 
+                          from org_organization_definitions ood
+                         where ood.organization_id = Plaa.ORGANIZATION_ID
+                       )
+                  from po.po_location_associations_all plaa
+                 where PLAA.SITE_USE_ID = oeh.ship_to_org_id
+               )
+          from ont.oe_order_headers_all oeh
+         where oeh.header_id = XXER_COMMON.GET_NUMBER(rct.interface_header_attribute9) 
+        ) x
+         FROM ra_customer_trx_all rct
+        WHERE rct.customer_trx_id = XXER_COMMON.GET_NUMBER(:new_reference_1);
+
+select
+rowid 
+,al.*
+from ap.ap_expense_report_lines_all al   
+where 1=1
+and AL.REPORT_HEADER_ID in (select AP.REPORT_HEADER_ID
+                              from ap.ap_expense_report_headers_all ap   
+                             where 1=1
+                               and AP.INVOICE_NUM = :invoice_num
+                            )
+
