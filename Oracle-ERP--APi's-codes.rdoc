@@ -41,7 +41,7 @@ DECLARE
             THEN
              DBMS_OUTPUT.put_line
              (   x.segment1
-             || ' When segment1  item definition get Error! !'  
+             || ' segment1 item definition getting Error! !'  
             || od_error_code
              );
              od_false := od_false + 1;
