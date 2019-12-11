@@ -1,0 +1,209 @@
+SELECT 
+    rctt.name fatura_tipi,
+    (Select (select gcc.CONCATENATED_SEGMENTS 
+              from gl_code_combinations_kfv gcc 
+             where gcc.CODE_COMBINATION_ID = rctl_gl.CODE_COMBINATION_ID) 
+       from ra_cust_trx_line_gl_dist_all rctl_gl
+      where 1=1
+        and rctl_gl.CUSTOMER_TRX_LINE_ID =rctl1.CUSTOMER_TRX_LINE_ID --13178941 --
+        and rctl_gl.ACCOUNT_CLASS = 'REV'
+        and rownum = 1) Gelir_Hesap,
+    DECODE (rctt.type,
+               'INV', 'FATURA',
+               'GUAR', 'TEMINAT',
+               'DEP', 'KAPORA',
+               'DM', 'FARK FATURASI',
+               'CM', 'IADE FATURASI',
+               'CB', 'GERI ODEME') invoice_class,
+    (Select ffv.description marka
+       FROM fnd_flex_values_vl ffv,
+            fnd_id_flex_segments fifs,
+            gl_code_combinations gcc
+      WHERE fifs.flex_value_set_id = ffv.flex_value_set_id
+        AND ffv.FLEX_VALUE = gcc.segment2
+        AND gcc.code_combination_id = hsuv.GL_ID_REC
+        AND fifs.id_flex_num = gcc.CHART_OF_ACCOUNTS_ID
+        AND fifs.APPLICATION_ID = 101
+        AND fifs.ID_FLEX_CODE = 'GL#'
+        AND fifs.APPLICATION_COLUMN_NAME = 'SEGMENT2' ) customer_product,
+    Decode(rctpv.complete_flag,'Y','Tamam','Eksik') status,
+    msi.ATTRIBUTE2 indirim_Grup,
+    rctpv.trx_number sistem_fat_no,
+    rctpv.attribute1 matbuu_fat_no,
+    rctpv.interface_header_attribute3 sistem_irs_no,
+    rctpv.waybill_number matbuu_irs_no,
+    to_char(rc.customer_name) musteri_adi,
+    Decode(rbs.name,'NCR AKTARIMI', ( SELECT musteri_adi
+                                        FROM xxxt_ncr_headers
+                                       WHERE customer_Trx_id = rctpv.customer_trx_id ),NULL) ncr_customer,
+    arpt_sql_func_util.get_salesrep_name_number (rctpv.primary_salesrep_id,
+                                                       'NAME'
+                                                      ) salesemp,
+    rctpv.trx_date invoice_date,
+    rt.name payment_case,
+    NVL(NVL(rctl1.interface_line_attribute1,rctl1.sales_order),rctpv.CT_REFERENCE) order_number,
+    DECODE(rctpv.batch_source_id,8, (SELECT prha.segment1
+                                       FROM oe_order_headers_all ooha,po_requisition_headers_all prha
+                                      WHERE to_number(rctpv.interface_header_attribute9) = ooha.header_id
+                                        AND ooha.source_document_id = prha.requisition_header_id),NULL) request_no,
+    Decode(rctl1.line_type,'FREIGHT','NAVLUN',rctl1.description) product_name,
+    mcbk.segment1 item,
+    NVL(Decode(rctl1.attribute2,NULL,xxer_kalem_hesap_segment.marka(mp.organization_id,rctl1.inventory_item_id,'SMM'),
+                   xxer_kalem_hesap_segment.marka(mp.organization_id,rctl1.attribute3,'SMM')),ffvm.description) product,
+    mcbk.segment2 item_segment2,
+	mcbk.segment3 main_group, 
+	mcbk.segment4 stock_group,
+	mcbk.segment5 order_group,
+    mcbk.segment6 gender,
+	mcbk.segment7 season, 
+	mcbk.segment8 property,
+	mcbk.segment9 group,
+	ffvmg.description item_account_group,
+    gcck.segment7 item_account_group, 
+	gcc.segment4 Account,
+    ffvm.description Item_desc, 
+	ffvs.description account_desc,
+    (CASE WHEN NVL(rctl1.interface_line_attribute11,'0') <> '0' THEN 0
+      WHEN rctt.type = 'DM' THEN 0
+      WHEN rctl1.attribute2 IS NOT NULL AND rbs.name = 'NCR AKTARIMI' THEN  0
+      WHEN rctl1.description = 'BASLIKINDIRIMI' THEN 0
+      WHEN SUBSTR(xxer_fatura_dagitim_hesap(rctl1.customer_trx_id,rctl1.customer_trx_line_id),1,3) = '611' 
+      and (rctpv.RECURRED_FROM_TRX_NUMBER  IS NOT NULL or rctl1.previous_customer_trx_id  IS NOT NULL) THEN 0
+      ELSE  NVL(rctl1.quantity_invoiced,quantity_credited)
+      END      
+      ) adet,
+    (CASE WHEN rctt.type = 'DM' THEN 0
+      WHEN NVL(rctl1.interface_line_attribute11,'0')<> '0' THEN NVL(NVL(rctl1.quantity_invoiced,rctl1.quantity_credited),0)
+      WHEN rctl1.attribute2 IS NOT NULL AND rbs.name = 'NCR AKTARIMI' THEN  NVL(NVL(rctl1.quantity_invoiced,rctl1.quantity_credited),0)
+       WHEN rctl1.description = 'BASLIKINDIRIMI' THEN NVL(NVL(rctl1.quantity_invoiced,rctl1.quantity_credited),0)
+      WHEN SUBSTR(xxer_fatura_dagitim_hesap(rctl1.customer_trx_id,rctl1.customer_trx_line_id),1,3) = '611' 
+       and (rctpv.RECURRED_FROM_TRX_NUMBER  IS NOT NULL or rctl1.previous_customer_trx_id  IS NOT NULL)
+        THEN NVL(NVL(rctl1.quantity_invoiced,rctl1.quantity_credited),0) 
+      ELSE  0
+      END      
+      )discount_quantity,
+    rctl1.uom_code uom_code,
+    To_Number(NVL(rctl1.unit_selling_price,rctl1.extended_amount)) unit_price,
+    To_Number(Decode(NVL(rctl1.interface_line_attribute11,'0'),'0',Decode(rctl1.attribute2,NULL,Decode(rctl1.description,'BASLIKINDIRIMI',0,
+       Decode(Substr(xxer_fatura_dagitim_hesap(rctl1.customer_trx_id,rctl1.customer_trx_line_id),1,3),'611',
+       (case when rctpv.RECURRED_FROM_TRX_NUMBER IS NOT NULL or rctl1.previous_customer_trx_id IS NOT NULL 
+       THEN 0 ELSE rctl1.extended_amount END),rctl1.extended_amount)),0),0)) satis_tutar,
+    To_Number(NVL (rctpv.exchange_rate,1)) exchange_rate,
+    ROUND(To_Number(NVL (rctpv.exchange_rate,1)* Decode(NVL(rctl1.interface_line_attribute11,'0'),'0',Decode(rctl1.attribute2,NULL,
+       Decode(rctl1.description,'BASLIKINDIRIMI',0,
+       Decode(Substr(xxer_fatura_dagitim_hesap(rctl1.customer_trx_id,rctl1.customer_trx_line_id),1,3),'611',
+       (case when rctpv.RECURRED_FROM_TRX_NUMBER IS NOT NULL or rctl1.previous_customer_trx_id IS NOT NULL 
+       THEN 0 ELSE rctl1.extended_amount END),rctl1.extended_amount)),0),0)),2) satis_tutar_try,
+    (CASE WHEN NVL(rctl1.interface_line_attribute11,'0')<> '0' THEN rctl1.extended_amount
+      WHEN rctl1.attribute2 IS NOT NULL THEN  rctl1.extended_amount
+      WHEN rctl1.description = 'BASLIKINDIRIMI' THEN rctl1.extended_amount
+      WHEN SUBSTR(xxer_fatura_dagitim_hesap(rctl1.customer_trx_id,rctl1.customer_trx_line_id),1,3) = '611' 
+      AND (rctpv.RECURRED_FROM_TRX_NUMBER  IS NOT NULL or rctl1.previous_customer_trx_id  IS NOT NULL)
+      THEN rctl1.extended_amount
+                  ELSE  0
+                       END      
+      ) indirim,
+    rc.customer_class_code cust_type,
+    Decode(rctl1.line_type,'FREIGHT','NAVLUN',msi.segment1 || '.' || msi.segment2 || '.' || msi.segment3 ) product_code,
+    msi.segment1, 
+    msi.segment2,
+    msi.segment3,
+    msi.ATTRIBUTE6 Royalty,
+    rctl1.attribute1 shipment_no,
+    rctpv.invoice_currency_code currency,
+    rc.customer_number cust_no,
+    rc.tax_reference tax_reference,
+    rc.jgzz_fiscal_code tax_code,
+    jrs.name name,
+    rctpv.term_due_date term_due_date,
+    rctlgd.gl_posted_date gl_posted_date,
+    (SELECT MAX (rctla1.tax_rate) 
+            FROM ra_customer_trx_lines_all rctla1
+           WHERE rctla1.line_type = 'TAX'
+             AND rctl1.customer_trx_line_id = rctla1.link_to_cust_trx_line_id
+         ) tax_rate,
+    (select vt.TAX_RATE from ar_vat_tax_all vt where msi.TAX_CODE = vt.TAX_CODE and rctl1.SET_OF_BOOKS_ID  = vt.SET_OF_BOOKS_ID)Vergi_orani2,
+    (SELECT SUM (rctla1.extended_amount) 
+            FROM ra_customer_trx_lines_all rctla1
+           WHERE rctla1.line_type = 'TAX'
+             AND rctl1.customer_trx_line_id = rctla1.link_to_cust_trx_line_id
+         ) tax_amount,
+    (SELECT SUM (ROUND(rctla1.extended_amount* NVL(rctpv.exchange_rate,1),2)) 
+            FROM ra_customer_trx_lines_all rctla1
+           WHERE rctla1.line_type = 'TAX'
+             AND rctl1.customer_trx_line_id = rctla1.link_to_cust_trx_line_id
+         ) tax_amount,
+    rbs.name,  
+    rctlgd.gl_date GL_DATE,
+    TO_CHAR (rctpv.trx_date, 'MM') MM,
+    TO_CHAR (rctpv.trx_date, 'YYYY') YY,
+    rctt.attribute2 islem_tipi,
+    Decode(RBS.NAME,'SATIS IADE FATURALARI',Decode(Substr(rctt.attribute2,2,4),'PTAL',
+         Decode(rctt.type,'CM','SATIS FATURALARI',rbs.name),rbs.name),rbs.name) Kaynak  ,
+    (Select xem.address1 
+       FROM xxxt_eren_musteri_bilgileri xem
+      where xem.site_use_id = rctpv.ship_to_site_use_id
+        AND xem.site_use_code = 'SHIP_TO') shipment_address,
+    (SELECT qv.name
+       from qp_list_headers_tl qv,
+            oe_order_headers oh,oe_order_lines ol
+      where oh.header_id = ol.header_id
+        and ol.line_id = rctl1.interface_line_attribute6
+        and qv.LANGUAGE ='TR'
+        and oh.price_list_id = qv.LIST_HEADER_ID) fiyat_liste,
+    (Select hao.name From hr_all_organization_units hao
+      WHERE hao.organization_id = rctl1.WAREHOUSE_ID ) sender,
+    Decode(rctpv.batch_source_id ,8,(SELECT hao.name 
+	                                   From mtl_material_transactions mmt,hr_all_organization_units hao
+                                      WHERE hao.organization_id = mmt.transfer_organization_id 
+                                        AND mmt.transaction_id = rctl1.interface_line_attribute7),NULL) receiver
+FROM ra_customer_trx rctpv,
+     ra_terms rt,   
+     ra_customer_trx_lines_all rctl1,  
+     ra_cust_trx_line_gl_dist_all rctlgd,
+     gl_code_combinations gcc,
+     gl_code_combinations gcck,
+     fnd_flex_values_vl ffvmh, 
+     fnd_flex_values_vl ffvmg,    
+     fnd_flex_values_vl ffvs,
+     fnd_flex_values_vl ffvm,
+     jtf_rs_salesreps jrs,
+     ra_customers rc, 
+     hz_site_uses_v hsuv,
+     mtl_system_items msi,
+     mtl_parameters mp,                                                    
+     mtl_categories_b_kfv mcbk,
+     mtl_item_categories mic,
+     ra_cust_trx_types rctt,
+     ra_batch_sources rbs                    
+ WHERE rctpv.customer_trx_id = rctl1.customer_trx_id
+   AND rctpv.customer_trx_id = rctlgd.customer_trx_id
+   AND rctlgd.account_class = 'REC'
+   AND rctlgd.latest_rec_flag = 'Y'
+   AND rctpv.term_id = rt.term_id(+)
+   AND NVL(rctl1.inventory_item_id,rctl1.attribute3) = msi.inventory_item_id(+)
+   AND NVL(rctl1.warehouse_id,111) = msi.organization_id(+)
+   AND mic.category_id = mcbk.category_id(+)
+   AND mic.inventory_item_id(+) = msi.inventory_item_id
+   AND mic.organization_id(+) = msi.organization_id
+   AND mic.category_set_id(+) = 1100000021
+   AND rc.customer_id(+) = rctpv.bill_to_customer_id
+   AND rctpv.bill_to_site_use_id = hsuv.SITE_USE_ID(+)
+   AND jrs.salesrep_id(+) = hsuv.PRIMARY_SALESREP_ID
+   AND jrs.ORG_ID (+) = Fnd_profile.Value('ORG_ID')
+   AND rctl1.line_type IN ('LINE','FREIGHT')
+   AND rctpv.cust_trx_type_id = rctt.cust_trx_type_id
+   AND gcc.code_combination_id = rctlgd.code_combination_id
+   AND gcc.segment2 || '-' || gcc.segment3 = mp.attribute15(+)
+   AND mp.attribute15(+) IS NOT NULL
+   AND ffvs.flex_value(+) = gcc.segment3     
+   AND ffvs.flex_value_set_id(+) = 1009705    -- Account
+   AND gcck.code_combination_id(+) = msi.cost_of_sales_account
+   AND ffvmg.flex_value(+) = gcck.segment7     
+   AND ffvmg.flex_value_set_id(+) = 1009712 
+   AND ffvmh.flex_value(+) = gcck.segment2
+   AND ffvmh.flex_value_set_id(+) = 1009703   -- Item Account
+   AND ffvm.flex_value(+) = gcc.segment2
+   AND ffvm.flex_value_set_id(+) = 1009703   -- Invoice Account
+   AND rbs.batch_source_id = rctpv.batch_source_id
+   and rbs.org_id = rctpv.org_id
