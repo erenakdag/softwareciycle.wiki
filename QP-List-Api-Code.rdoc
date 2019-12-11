@@ -1,0 +1,141 @@
+DECLARE
+
+   l_control_rec               QP_GLOBALS.Control_Rec_Type;
+   l_return_status             VARCHAR2 (1);
+   x_msg_count                 NUMBER;
+   x_msg_data                  VARCHAR2 (2000);
+   x_msg_index                 NUMBER;
+   l_MODIFIER_LIST_rec         QP_Modifiers_PUB.Modifier_List_Rec_Type;
+   l_MODIFIER_LIST_val_rec     QP_Modifiers_PUB.Modifier_List_Val_Rec_Type;
+   l_MODIFIERS_tbl             QP_Modifiers_PUB.Modifiers_Tbl_Type;
+   l_MODIFIERS_val_tbl         QP_Modifiers_PUB.Modifiers_Val_Tbl_Type;
+   l_QUALIFIERS_tbl            QP_Qualifier_Rules_PUB.Qualifiers_Tbl_Type;
+   l_QUALIFIERS_val_tbl        QP_Qualifier_Rules_PUB.Qualifiers_Val_Tbl_Type;
+   l_PRICING_ATTR_tbl          QP_Modifiers_PUB.Pricing_Attr_Tbl_Type;
+   l_PRICING_ATTR_val_tbl      QP_Modifiers_PUB.Pricing_Attr_Val_Tbl_Type;
+   l_x_MODIFIER_LIST_rec       QP_Modifiers_PUB.Modifier_List_Rec_Type;
+   l_x_MODIFIER_LIST_val_rec   QP_Modifiers_PUB.Modifier_List_Val_Rec_Type;
+   l_x_MODIFIERS_tbl           QP_Modifiers_PUB.Modifiers_Tbl_Type;
+   l_x_MODIFIERS_val_tbl       QP_Modifiers_PUB.Modifiers_Val_Tbl_Type;
+   l_x_QUALIFIERS_tbl          QP_Qualifier_Rules_PUB.Qualifiers_Tbl_Type;
+   l_x_QUALIFIERS_val_tbl      QP_Qualifier_Rules_PUB.Qualifiers_Val_Tbl_Type;
+   l_x_PRICING_ATTR_tbl        QP_Modifiers_PUB.Pricing_Attr_Tbl_Type;
+   l_x_PRICING_ATTR_val_tbl    QP_Modifiers_PUB.Pricing_Attr_Val_Tbl_Type;
+   mll_rec                     qp_list_lines%ROWTYPE;
+   pra_rec                     qp_pricing_attributes%ROWTYPE;
+
+
+   cursor c1 is 
+   --custom table
+    SELECT nums1,-- rownum
+           nums2,--category_id veya item_id, attribute type
+           nums3 --operand, Amount or Percent
+      FROM brk_ozel_bilgi_sablon;
+     
+BEGIN
+
+   fnd_global.apps_initialize (0, 53304, 660, NULL, NULL); -- apps initialize
+
+   -- header
+   l_MODIFIER_LIST_rec.currency_code := 'CAD';
+   l_MODIFIER_LIST_rec.list_type_code := 'DLT';
+   l_MODIFIER_LIST_rec.start_date_active := trunc(SYSDATE); --  
+   l_MODIFIER_LIST_rec.end_date_active := null;
+   l_MODIFIER_LIST_rec.source_system_code := 'QP';
+   l_MODIFIER_LIST_rec.active_flag := 'Y';
+   l_MODIFIER_LIST_rec.automatic_flag := 'N';
+   l_MODIFIER_LIST_rec.name := '13AW_IPEK_IND'; --  
+   l_MODIFIER_LIST_rec.description := '13AW GSTAR-POLO RL-LCS-NAUTICA-GANT-AIGLE-TED BAKER IND. LIST'; --  
+   l_MODIFIER_LIST_rec.pte_code := 'ORDFUL';
+   l_MODIFIER_LIST_rec.operation := QP_GLOBALS.G_OPR_CREATE;
+   
+   
+   for r1 in c1 loop
+       
+       l_MODIFIERS_tbl (r1.nums1).list_line_type_code := 'DIS';
+       l_MODIFIERS_tbl (r1.nums1).automatic_flag := 'Y';
+       l_MODIFIERS_tbl (r1.nums1).modifier_level_code := 'LINE';
+       l_MODIFIERS_tbl (r1.nums1).accrual_flag := 'N';
+       l_MODIFIERS_tbl (r1.nums1).start_date_active := trunc(SYSDATE); --  
+       l_MODIFIERS_tbl (r1.nums1).end_date_active := null; --  
+       l_MODIFIERS_tbl (r1.nums1).arithmetic_operator := '%'; --  
+       l_MODIFIERS_tbl (r1.nums1).pricing_group_sequence := 1;
+       l_MODIFIERS_tbl (r1.nums1).pricing_phase_id := 2;
+       l_MODIFIERS_tbl (r1.nums1).product_precedence := 220; --  
+       l_MODIFIERS_tbl (r1.nums1).operand := r1.nums3; --  
+       l_MODIFIERS_tbl (r1.nums1).modifier_parent_index := 1;
+       l_MODIFIERS_tbl (r1.nums1).operation := QP_GLOBALS.G_OPR_CREATE;
+       /* Create a Pricing Attribute record to specify the 'ALL products' condition */
+       l_PRICING_ATTR_tbl (r1.nums1).product_attribute_context := 'ITEM'; --  
+       l_PRICING_ATTR_tbl (r1.nums1).product_attribute := 'PRICING_ATTRIBUTE40'; --  
+       l_PRICING_ATTR_tbl (r1.nums1).product_attr_value := to_char(r1.nums2); --  
+       l_PRICING_ATTR_tbl (r1.nums1).excluder_flag := 'N';
+       l_PRICING_ATTR_tbl (r1.nums1).accumulate_flag := 'N';
+       l_PRICING_ATTR_tbl (r1.nums1).MODIFIERS_index := r1.nums1; --  
+       l_PRICING_ATTR_tbl (r1.nums1).operation := QP_GLOBALS.G_OPR_CREATE;
+   
+   end loop;
+   
+   
+   /* Call the Modifiers Public API to create the modifier header and a modifier line */
+   QP_Modifiers_PUB.Process_Modifiers (
+      p_api_version_number      => 1.0,
+      p_init_msg_list           => FND_API.G_FALSE,
+      p_return_values           => FND_API.G_FALSE,
+      p_commit                  => FND_API.G_FALSE,
+      x_return_status           => l_return_status,
+      x_msg_count               => x_msg_count,
+      x_msg_data                => x_msg_data,
+      p_MODIFIER_LIST_rec       => l_MODIFIER_LIST_rec,
+      p_MODIFIERS_tbl           => l_MODIFIERS_tbl,
+      p_PRICING_ATTR_tbl        => l_PRICING_ATTR_tbl,
+      x_MODIFIER_LIST_rec       => l_MODIFIER_LIST_rec,
+      x_MODIFIER_LIST_val_rec   => l_MODIFIER_LIST_val_rec,
+      x_MODIFIERS_tbl           => l_MODIFIERS_tbl,
+      x_MODIFIERS_val_tbl       => l_MODIFIERS_val_tbl,
+      x_QUALIFIERS_tbl          => l_QUALIFIERS_tbl,
+      x_QUALIFIERS_val_tbl      => l_QUALIFIERS_val_tbl,
+      x_PRICING_ATTR_tbl        => l_PRICING_ATTR_tbl,
+      x_PRICING_ATTR_val_tbl    => l_PRICING_ATTR_val_tbl);
+
+   IF l_return_status <> FND_API.G_RET_STS_SUCCESS THEN
+   
+      RAISE FND_API.G_EXC_UNEXPECTED_ERROR;
+      
+   END IF;
+   
+EXCEPTION WHEN FND_API.G_EXC_ERROR THEN
+
+      ROLLBACK;
+      l_return_status := FND_API.G_RET_STS_ERROR;
+      -- Get message count and data
+      dbms_output.put_line('err msg is : ' || x_msg_data);
+      
+WHEN FND_API.G_EXC_UNEXPECTED_ERROR THEN
+   
+  l_return_status := FND_API.G_RET_STS_UNEXP_ERROR;
+  ROLLBACK;
+
+  FOR k IN 1 .. x_msg_count LOOP
+      
+     x_msg_data := oe_msg_pub.get(p_msg_index => k, p_encoded => 'F');
+     dbms_output.put_line('err msg ' || k ||'is: ' || x_msg_data);
+         
+  end loop;
+      
+WHEN OTHERS THEN
+l_return_status := FND_API.G_RET_STS_UNEXP_ERROR;
+rollback;
+
+for k in 1 .. x_msg_count loop
+
+    x_msg_data := oe_msg_pub.get( p_msg_index => k, p_encoded => 'F');
+    -- Get message count and data
+    dbms_output.put_line('err msg ' || k ||'is: ' || x_msg_data);
+
+end loop;
+
+commit;
+
+
+END;
