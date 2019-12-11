@@ -1,0 +1,108 @@
+SELECT 'AP' modul,
+       INV.INVOICE_DATE fatura_tarihi,
+       inv.creation_date olusturma_tarihi,
+       INV.INVOICE_NUM fatura_no,
+ Decode(inv.org_id ,105, inv.attribute5,106, inv.attribute9,NULL) inv_amount,
+ at.name vade,
+       flvm.meaning status,
+  Decode(AP_INVOICES_PKG.GET_posting_STATUS(inv.invoice_id),'Y','Yes','No') acc_status,
+	   inv.description description,
+       VEN.SEGMENT1 vendor_no,
+       INV.attribute13 attribute13,
+       VEN.VENDOR_NAME vendor,
+       VS.VENDOR_SITE_CODE vendor_site_code,
+       VEN.NUM_1099 tax_no,
+       VEN.VAT_REGISTRATION_NUM tax_reg_num,
+       TERR.TERRITORY_SHORT_NAME country,
+       LV.MEANING inv_type,
+	   DECODE(inv.source,'Intercompany',(SELECT rcta.attribute1
+	   FROM ra_customer_trx_all rcta 
+	   WHERE rcta.customer_trx_id = inv.reference_1)) receipt_no,
+	   DECODE(inv.source,'Intercompany',(SELECT rcta.interface_header_attribute1 
+	   FROM ra_customer_trx_all rcta,
+	   oe_order_headers_all ooha
+	   WHERE rcta.customer_trx_id = inv.reference_1
+	   AND to_number(rcta.interface_header_attribute9) = ooha.header_id
+	   ),NULL) order_number,
+     DECODE(inv.source,'Intercompany', (SELECT prha.segment1
+	   FROM ra_customer_trx_all rcta,
+	   oe_order_headers_all ooha,
+	   po_requisition_headers_all prha
+	   WHERE rcta.customer_trx_id = inv.reference_1
+	   AND to_number(rcta.interface_header_attribute9) = ooha.header_id
+	   AND ooha.source_document_id = prha.requisition_header_id),NULL) request_no,
+       Decode(inv.source,'Intercompany',
+	   (Select hao.name 
+	   FROM hr_all_organization_units hao,
+	   ra_customer_trx_lines_all rctl
+	   WHERE rctl.customer_trx_id = inv.reference_1
+	   and rctl.line_type = 'LINE'
+	   and rctl.warehouse_id = hao.organization_id
+	   and rctl.warehouse_id IS NOT NULL
+	   and rctl.interface_line_context ='INTERCOMPANY'
+	   and rownum = 1
+	   ),NULL) sender,
+       Decode(inv.source,'Intercompany', nvl(xxer_teslim_alma_info (inv.reference_1 ,'INT_TA_ORG'),
+			    (select (SELECT ORG.NAME FROM PO_LOCATION_ASSOCIATIONS_ALL PO,  HR_ALL_ORGANIZATION_UNITS ORG
+                                        WHERE PO.CUSTOMER_ID=  oha.sold_to_org_id 
+                                          AND PO.SITE_USE_ID = oha.ship_to_org_id
+                                          AND ORG.ORGANIZATION_ID = PO.ORGANIZATION_ID)
+                   from ra_customer_trx_all rcta , oe_order_headers_all oha 
+  				  where rcta.CUSTOMER_TRX_ID = to_number(inv.reference_1) 
+  				   and oha.order_number = to_number(rcta.CT_REFERENCE ))), NULL) receiver_org,
+	   Decode(inv.source,'Intercompany',
+	   (Select SUM(rctl.quantity_invoiced) 
+	   FROM ra_customer_trx_lines_all rctl
+	   WHERE rctl.customer_trx_id = inv.reference_1
+	   and rctl.line_type = 'LINE'
+	   and rctl.interface_line_Attribute7 IS NOT NULL
+	   and rctl.interface_line_context ='INTERCOMPANY'
+	   ),(Select SUM(apd.quantity_invoiced)
+	   FROM ap_invoice_distributions apd
+	   WHERE apd.invoice_id = inv.invoice_id
+	   AND apd.reversal_flag IS NULL )) count,
+	   INV.INVOICE_CURRENCY_CODE currency_code,
+       NVL(INV.EXCHANGE_RATE,1) exchange_rate,
+       INV.INVOICE_AMOUNT invoice_amount,
+      NVL(inv.base_amount,inv.invoice_amount) invoice_amount2, 
+      INV.TAX_AMOUNT tax_amount,
+   (SELECT SUM(AID.AMOUNT) AMOUNT
+       FROM AP_INVOICE_DISTRIBUTIONS AID,
+       Ap_tax_codes atc,
+       Gl_code_combinations GCC
+       WHERE 
+         AID.TAX_CODE_ID = ATC.TAX_ID
+       AND AID.DIST_CODE_COMBINATION_ID = GCC.CODE_COMBINATION_ID
+	   AND AID.INVOICE_ID = INV.INVOICE_ID
+       AND (AID.LINE_TYPE_LOOKUP_CODE = 'TAX'
+             OR GCC.SEGMENT2 LIKE '1910%')    
+       AND GCC.ENABLED_FLAG = 'Y'
+	   AND aid.reversal_flag IS NULL) reversal_distribution,
+       G.CONCATENATED_SEGMENTS account, g.segment5 internal_group, g.segment6 acc_in,
+       INV.GL_DATE gl_date,
+       INV.PAY_GROUP_LOOKUP_CODE payment_group,
+       INV.SOURCE source      
+FROM   AP_INVOICES INV,
+      ap_terms at,
+       FND_LOOKUP_VALUES LV,
+      fnd_lookup_values flvm,
+       PO_VENDORS VEN,
+       PO_VENDOR_SITES VS,
+       FND_TERRITORIES_TL TERR,
+       GL_CODE_COMBINATIONS_KFV G
+WHERE 1=1
+AND inv.invoice_id = 172697  
+and INV.ACCTS_PAY_CODE_COMBINATION_ID = G.CODE_COMBINATION_ID 
+AND   INV.TERMS_ID = at.term_id(+)
+AND    LV.LOOKUP_TYPE = 'INVOICE TYPE'
+AND    LV.LANGUAGE = 'CA'
+AND    flvm.lookup_type ='NLS TRANSLATION'
+AND    flvm.language ='CA'
+AND    flvm.lookup_code = AP_INVOICES_PKG.GET_APPROVAL_STATUS( INV.INVOICE_ID, INV.INVOICE_AMOUNT, 
+	         INV.PAYMENT_STATUS_FLAG, INV.INVOICE_TYPE_LOOKUP_CODE)
+AND    LV.LOOKUP_CODE = INV.INVOICE_TYPE_LOOKUP_CODE
+AND    VEN.VENDOR_ID = INV.VENDOR_ID 
+AND    VS.VENDOR_ID = VEN.VENDOR_ID
+AND    VS.VENDOR_SITE_ID = INV.VENDOR_SITE_ID
+AND    VS.COUNTRY = TERR.TERRITORY_CODE (+)
+AND    TERR.LANGUAGE(+) = 'CA'
