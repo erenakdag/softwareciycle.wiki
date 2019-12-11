@@ -6,7 +6,7 @@ DECLARE
  CURSOR rec
  IS
  SELECT xit.inventory_item_id, xit.new_category_id, xit.segment1
- FROM xxer.xxer_items_temp xit where set_process_id=3000; --- CustomTable Code 
+ FROM xxer.xxer_items_temp xit where set_process_id=3000; --- CustomTable 
 
  od_init_msg_list      VARCHAR2 (2)    := fnd_api.g_true;
  od_commit             VARCHAR2 (2)    := fnd_api.g_false;
