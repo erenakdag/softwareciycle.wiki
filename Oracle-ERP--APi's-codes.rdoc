@@ -1,0 +1,60 @@
+Welcome to the softwareciycle wiki!
+
+Oracle Inventory Module Create Category  API Codes- 
+
+DECLARE
+ CURSOR rec
+ IS
+ SELECT xit.inventory_item_id, xit.new_category_id, xit.segment1
+ FROM xxer.xxer_items_temp xit where set_process_id=3000; --- CustomTable Code 
+
+ od_init_msg_list      VARCHAR2 (2)    := fnd_api.g_true;
+ od_commit             VARCHAR2 (2)    := fnd_api.g_false;
+ od_transaction_type   VARCHAR2 (20)   := ego_item_pub.g_ttype_create;
+ od_category_set_id    NUMBER          := 1100000021; ---Category_Set_id
+ od_structure_id       NUMBER          := 50273;      --Structure_id  
+ od_return_status      VARCHAR2 (80);
+ od_error_code         NUMBER;
+ od_msg_count          NUMBER;
+ od_message            VARCHAR2 (1000);
+ od_true               NUMBER          := 0;
+ od_false              NUMBER          := 0;
+ od_org_id             NUMBER          := 111;
+ BEGIN
+         FOR x IN rec
+         LOOP
+         ego_item_pub.process_item_cat_assignment (1.0,
+         od_init_msg_list,
+         od_commit,
+         x.new_category_id,
+         od_category_set_id,
+         x.inventory_item_id,
+         od_org_id,
+         od_transaction_type,
+         od_return_status,
+         od_error_code,
+         od_msg_count,
+         od_message
+         );
+
+            IF od_return_status <> 'S'
+            THEN
+             DBMS_OUTPUT.put_line
+             (   x.segment1
+             || ' When segment1  item definition get Error! !'  
+            || od_error_code
+             );
+             od_false := od_false + 1;
+             ELSE
+             DBMS_OUTPUT.put_line
+             (   x.segment1
+             || ' segment1 item succesfully defined.' 
+            );
+            od_true := od_true + 1;
+             END IF;
+         END LOOP;
+
+         DBMS_OUTPUT.put_line ('Successfull Item counts --> ' || od_true);
+         DBMS_OUTPUT.put_line ('Error Item counts --> ' || od_false);
+         COMMIT;
+ END;
