@@ -1,0 +1,60 @@
+select MC.CATEGORY_ID,
+XXER_COMMON.GL_GET_CODE_CONCATENATED(MCA.MATERIAL_ACCOUNT) hesap
+from inv.mtl_material_transactions mmt
+,inv.mtl_system_items_b msi
+,INV.MTL_ITEM_CATEGORIES mic
+,inv.mtl_categories_b mc
+,inv.mtl_category_accounts mca
+where mmt.transaction_id = 203140878 -- transaction_id
+and MSI.INVENTORY_ITEM_ID = MMT.INVENTORY_ITEM_ID
+and MSI.ORGANIZATION_ID = mmt.organization_id 
+and MIC.INVENTORY_ITEM_ID = MSI.INVENTORY_ITEM_ID
+and MIC.ORGANIZATION_ID = 4730 -- organization_id
+and MIC.CATEGORY_SET_ID = 1100000021 -- category_set_id
+and MC.CATEGORY_ID = MIC.CATEGORY_ID
+and MCA.CATEGORY_ID = MC.CATEGORY_ID
+and MCA.ORGANIZATION_ID = 4730 -- organization_id
+
+
+
+select *
+FROM apps.xcst_mtl_transaction_accs_all x,
+               apps.mtl_material_transactions m,
+               apps.mtl_system_items_kfv mtl,
+               apps.gl_code_combinations_kfv gcc,
+               (SELECT *
+                  FROM apps.gl_periods
+                 WHERE period_set_name = 'EREN TAKVIM' -- Calendar
+                   AND period_num BETWEEN 1 AND 12) per
+         WHERE 1=1
+and m.transaction_id = 203140878
+              and m.transaction_id = x.transaction_id
+           AND m.inventory_item_id = x.inventory_item_id
+           AND m.inventory_item_id = mtl.inventory_item_id
+           AND mtl.organization_id = decode( (fnd_profile.value('ORG_ID')),105,105,104,2104,142,2124,4726,4730,105)
+           --AND m.transaction_date BETWEEN per.start_date AND per.end_date
+           AND x.period_name = per.period_name
+            and m.organization_id in (select organization_id from org_organization_definitions
+                        where operating_unit = fnd_profile.VALUE ('ORG_ID'))
+           and nvl(m.transfer_organization_id,99999) not in ( select organization_id from org_organization_definitions
+                       where operating_unit = fnd_profile.VALUE ('ORG_ID'))           
+           AND (m.transaction_type_id <> 61
+                          OR NOT EXISTS (SELECT 1
+                                                 FROM ap_invoice_distributions_all aid, gl_code_combinations gcc
+                                                WHERE aid.reference_2 = TO_CHAR (m.transfer_transaction_id)
+                                                        AND aid.reversal_flag IS NULL
+                                                        AND AID.LINE_TYPE_LOOKUP_CODE <> 'TAX'
+                                                        AND aid.dist_code_combination_id = gcc.code_combination_id))           
+           AND NOT EXISTS (
+                  SELECT 1
+                    FROM apps.xcst_mtl_transaction_accs_all x1
+                   WHERE x1.transaction_id = x.transaction_id
+                     AND x1.accounting_line_type = x.accounting_line_type
+                     AND x1.accounting_line_type = 2
+                     AND (SELECT SUM (x2.reference_account) / 2
+                            FROM apps.xcst_mtl_transaction_accs_all x2
+                           WHERE x2.transaction_id = x1.transaction_id) =
+                                                          x1.reference_account)
+           --AND per.period_name = &period
+           AND x.org_id = fnd_profile.value('ORG_ID')
+           AND x.reference_account = gcc.code_combination_id
