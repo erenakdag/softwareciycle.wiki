@@ -1,0 +1,115 @@
+  select *
+  FROM   AP_INVOICE_PAYMENTS AIP,
+            AP_INVOICES AI,
+            AP_CHECKS AC,
+            AP_LOOKUP_CODES ALC1,
+            AP_LOOKUP_CODES ALC2,
+            AP_LOOKUP_CODES ALC3,
+            GL_JE_BATCHES GJB,
+            GL_SETS_OF_BOOKS GSOB,
+            AP_PAYMENT_SCHEDULES APS
+    WHERE       AIP.INVOICE_ID = AI.INVOICE_ID
+            AND AIP.CHECK_ID = AC.CHECK_ID
+            AND ALC1.LOOKUP_TYPE = 'PAYMENT METHOD'
+            AND ALC1.LOOKUP_CODE = AC.PAYMENT_METHOD_LOOKUP_CODE
+            AND ALC2.LOOKUP_TYPE(+) = 'CHECK STATE'
+            AND ALC2.LOOKUP_CODE(+) = AC.STATUS_LOOKUP_CODE
+            AND ALC3.LOOKUP_TYPE(+) = 'NLS TRANSLATION'
+            AND ALC3.LOOKUP_CODE(+) = AIP.INVOICE_PAYMENT_TYPE
+            AND AIP.JE_BATCH_ID = GJB.JE_BATCH_ID(+)
+            AND AIP.SET_OF_BOOKS_ID = GSOB.SET_OF_BOOKS_ID
+            AND APS.INVOICE_ID = AIP.INVOICE_ID
+            AND APS.PAYMENT_NUM = AIP.PAYMENT_NUM;
+            and   (CHECK_ID = 92973)
+
+select *
+FROM   ap_invoice_distributions D,
+            ap_invoices I,
+            ap_invoice_payments P,
+            ap_checks C,
+            ap_accounting_events AE,
+            ap_ae_headers AEH,
+            ap_ae_lines AEL,
+            ce_statement_lines SL,
+            ce_statement_headers SH,
+            ce_statement_reconciliations CSR,
+            po_vendor_sites VS,
+            po_vendors V,
+            ap_tax_codes AT,
+            rcv_shipment_headers RSH,
+            po_releases PR,
+            po_headers PH,
+            po_distributions PD,
+            rcv_transactions rct,
+            gl_je_categories JC,
+            gl_daily_conversion_types GLCT,
+            fnd_document_sequences FD,
+            fnd_document_sequences FD2,
+            ap_lookup_codes L1,
+            ap_lookup_codes L2,
+            ap_lookup_codes L3,
+            ap_lookup_codes L4,
+            ap_lookup_codes L5,
+            ap_lookup_codes L6,
+            ap_lookup_codes L7,
+            ap_lookup_codes L8,
+            ap_lookup_codes L9,
+            ap_lookup_codes L10,
+            ap_lookup_codes L11,
+            ap_lookup_codes L12,
+            ap_lookup_codes L13
+    WHERE       L1.lookup_code = C.PAYMENT_METHOD_LOOKUP_CODE
+            AND L1.lookup_type = 'PAYMENT METHOD'
+            AND L2.lookup_code(+) = D.line_type_lookup_code
+            AND L2.lookup_type(+) = 'INVOICE DISTRIBUTION TYPE'
+            AND L3.lookup_code = ael.ae_line_type_code
+            AND L3.lookup_type = 'AE LINE TYPE'
+            AND L4.lookup_code = aeh.gl_transfer_flag
+            AND L4.lookup_type = 'POSTING STATUS'
+            AND L5.lookup_code = ae.event_type_code
+            AND L5.lookup_type = 'EVENT TYPE'
+            AND L6.lookup_code(+) = aeh.accounting_error_code
+            AND L6.lookup_type(+) = 'ACCOUNTING ERROR TYPE'
+            AND L7.lookup_code(+) = ael.accounting_error_code
+            AND L7.lookup_type(+) = 'ACCOUNTING ERROR TYPE'
+            AND L8.lookup_code = 'Payments'
+            AND L8.lookup_type = 'POSTING CATEGORY'
+            AND L9.lookup_code(+) = ael.gl_transfer_error_code
+            AND L9.lookup_type(+) = 'POSTING EXCEPTIONS'
+            AND L10.lookup_code = 'EVENT'
+            AND L10.lookup_type = 'VIEW_ACCOUNTING'
+            AND L11.lookup_code = 'LINE'
+            AND L11.lookup_type = 'VIEW_ACCOUNTING'
+            AND L12.lookup_code = 'APPLIED_TO'
+            AND L12.lookup_type = 'VIEW_ACCOUNTING'
+            AND L13.lookup_code = 'BANK_STATEMENT'
+            AND L13.lookup_type = 'VIEW_ACCOUNTING'
+            AND AT.tax_id(+) = ael.tax_code_id
+            AND jc.je_category_name = aeh.ae_category
+            AND rsh.shipment_header_id(+) = rct.shipment_header_id
+            AND D.rcv_transaction_id = rct.transaction_id(+)
+            AND PR.po_release_id(+) = PD.po_release_id
+            AND PH.po_header_id(+) = PD.po_header_id
+            AND PD.po_distribution_id(+) = D.po_distribution_id
+            AND ael.currency_conversion_type = GLCT.conversion_type(+)
+            AND C.doc_sequence_id = FD.doc_sequence_id(+)
+            AND SH.doc_sequence_id = FD2.doc_sequence_id(+)
+            AND ael.third_party_sub_id = VS.vendor_site_id
+            AND ael.third_party_id = V.vendor_id
+            AND I.invoice_id(+) = P.invoice_id
+            AND C.check_id = AE.source_id
+            AND AE.source_table = 'AP_CHECKS'
+            AND AE.accounting_event_id = AEH.accounting_event_id
+            AND AEH.ae_header_id = AEL.ae_header_id
+            AND SL.statement_header_id = SH.statement_header_id(+)
+            AND CSR.statement_line_id = SL.statement_line_id(+)
+            AND C.check_id = CSR.reference_id(+)
+            AND CSR.REFERENCE_TYPE(+) = 'PAYMENT'
+            AND CSR.current_record_flag(+) = 'Y'
+            AND DECODE (ael.source_table,
+                        'AP_INVOICE_PAYMENTS', AEL.source_id,
+                        NULL) = P.invoice_payment_id(+)
+            AND DECODE (ael.source_table,
+                        'AP_INVOICE_DISTRIBUTIONS', AEL.source_id,
+                        NULL) = D.invoice_distribution_id(+)
+            and c.check_id = :check_id
