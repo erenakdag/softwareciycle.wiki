@@ -1,33 +1,9 @@
-select MC.CATEGORY_ID,
-XXER_COMMON.GL_GET_CODE_CONCATENATED(MCA.MATERIAL_ACCOUNT) hesap
-from inv.mtl_material_transactions mmt
-,inv.mtl_system_items_b msi
-,INV.MTL_ITEM_CATEGORIES mic
-,inv.mtl_categories_b mc
-,inv.mtl_category_accounts mca
-where mmt.transaction_id = 203140878 -- transaction_id
-and MSI.INVENTORY_ITEM_ID = MMT.INVENTORY_ITEM_ID
-and MSI.ORGANIZATION_ID = mmt.organization_id 
-and MIC.INVENTORY_ITEM_ID = MSI.INVENTORY_ITEM_ID
-and MIC.ORGANIZATION_ID = 4730 -- organization_id
-and MIC.CATEGORY_SET_ID = 1100000021 -- category_set_id
-and MC.CATEGORY_ID = MIC.CATEGORY_ID
-and MCA.CATEGORY_ID = MC.CATEGORY_ID
-and MCA.ORGANIZATION_ID = 4730 -- organization_id
-
-
-
-select *
-FROM apps.xcst_mtl_transaction_accs_all x,
-               apps.mtl_material_transactions m,
-               apps.mtl_system_items_kfv mtl,
-               apps.gl_code_combinations_kfv gcc,
+select * FROM apps.xcst_mtl_transaction_accs_all x,apps.mtl_material_transactions m,apps.mtl_system_items_kfv mtl,               apps.gl_code_combinations_kfv gcc,
                (SELECT *
                   FROM apps.gl_periods
                  WHERE period_set_name = 'EREN TAKVIM' -- Calendar
                    AND period_num BETWEEN 1 AND 12) per
-         WHERE 1=1
-and m.transaction_id = 203140878
+         WHERE 1=1and m.transaction_id = 203140878
               and m.transaction_id = x.transaction_id
            AND m.inventory_item_id = x.inventory_item_id
            AND m.inventory_item_id = mtl.inventory_item_id
