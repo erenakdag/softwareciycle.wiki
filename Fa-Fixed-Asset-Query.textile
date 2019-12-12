@@ -1,0 +1,60 @@
+select  
+To_Char(Sysdate,'MM-YY')      Period
+, To_Char(FDS.DEPRN_RUN_DATE,'MM-YY') Running_Period
+, Fb.Asset_Id                 Asset_No
+, Fat.Description             Description
+, Fc.Segment1
+, Fc.Segment2
+, Fb.Book_Type_Code 
+, Fb.Date_Placed_In_Service   Date_Place_In_Service 
+, Fb.Deprn_Method_Code        Amortisman_Method
+, Gcc.Concatenated_Segments   Concatenated_Segments
+, Gcc.Segment4                Account
+, FPER.PERIOD_NAME            Period
+, nvl(Fds.Ytd_Deprn,0 )       Ytd_Deprn
+, nvl(Fds.Deprn_Amount,0)     Deprn_Amount
+, nvl(Fds.Deprn_Reserve,0)    Deprn_Reserve
+, nvl(FDS.ADJUSTED_COST,0)    Current_Cost
+, nvl(Fb.Original_Cost,0)     Original_Cost
+, Fr.Cost_Retired             Current_Retired_Value
+, FR.DATE_RETIRED             Last_Retired_Date
+, nvl(Fr.Proceeds_Of_Sale,0)  Total_Sales_Income
+,DECODE(FDS.ADJUSTED_COST,0,0,
+                       CASE 
+                             WHEN FAT.ASSET_ID = 111488 THEN Fb.Original_Cost 
+                             WHEN FAT.ASSET_ID = 111470 THEN FDS.ADJUSTED_COST-1 
+                             ELSE nvl(Fds.Deprn_Reserve,0) 
+                       END) Deprn_Reserve,
+ CASE 
+      WHEN FAT.ASSET_ID = 111470 THEN 0-nvl(Fds.Ytd_Deprn,0 ) 
+      WHEN FAT.ASSET_ID = 111820 THEN 442.97 
+      ELSE DECODE(nvl(FDS.ADJUSTED_COST,0),0,0,nvl(FDS.ADJUSTED_COST,0)-nvl(Fds.Deprn_Reserve,0)) 
+ END Total_Adjust_Cost                        
+  from  fa.Fa_Additions_Tl              Fat
+       ,fa.Fa_Books                     Fb
+       ,fa.Fa_Deprn_Periods             Fper
+       ,Fa.Fa_Deprn_Summary             Fds  
+       ,fa.Fa_Additions_B               Fab
+       ,fa.Fa_Categories_B              Fc
+       ,fa.Fa_Distribution_History      Fdh
+       ,apps.Gl_Code_Combinations_Kfv   Gcc
+       ,fa.Fa_Retirements               Fr        
+ where 1=1
+   and apps.Fnd_Profile.Value('Gl_Set_Of_Bks_Id') = 1004
+   and  FAT.LANGUAGE = 'TR'
+   and  FAT.ASSET_ID in( 113137, 113489)
+   and  FB.ASSET_ID = FAT.ASSET_ID 
+   and  Fb.Date_Ineffective Is Null
+   and  FAB.ASSET_ID = FB.ASSET_ID
+   and  FC.CATEGORY_ID = FAB.ASSET_CATEGORY_ID
+   and  FPER.BOOK_TYPE_CODE = FB.BOOK_TYPE_CODE
+   And  Fper.Period_Name = To_Char(to_date(:tarih,'dd.mm.yyyy'),'MM-YY')
+   and  FDS.ASSET_ID = FB.ASSET_ID
+   and  FDS.PERIOD_COUNTER = (select max(FDS1.PERIOD_COUNTER) from FA.FA_DEPRN_SUMMARY fds1
+                               where FDS1.ASSET_ID = Fat.ASSET_ID)
+   And  Fds.Deprn_Source_Code <> 'BOOKS'
+   and  Fdh.Asset_ID = Fb.Asset_ID
+   And  Fdh.Date_Ineffective Is Null
+   and  GCC.CODE_COMBINATION_ID(+) = FDH.CODE_COMBINATION_ID 
+   and  FR.ASSET_ID = FDS.ASSET_ID
+   and  FR.BOOK_TYPE_CODE = FDS.BOOK_TYPE_CODE
