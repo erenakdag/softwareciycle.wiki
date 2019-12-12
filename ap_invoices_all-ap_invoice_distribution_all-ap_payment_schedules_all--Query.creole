@@ -1,0 +1,62 @@
+SELECT PV.VENDOR_NAME   vendor
+,pv.segment1            vendorNo
+,AI.INVOICE_ID          InvoiceID
+,AI.INVOICE_NUM         InvoiceNo
+,AI.INVOICE_DATE        InvoiceDate
+,AI.INVOICE_AMOUNT      InvoiceAmount
+,APS.AMOUNT_REMAINING   AmountRemain
+,aps.*
+FROM ap.AP_INVOICES_ALL ai
+   , ap.AP_PAYMENT_SCHEDULES_ALL aps
+   , po.po_vendors pv 
+WHERE 1=1
+  and ai.org_id =:orgID
+  and AI.INVOICE_NUM = :InvoiceNumber
+  --and ai.invoice_id in ( 12034,11941)
+  --and ai.INVOICE_DATE < '01.01.2011'
+  --and AI.INVOICE_AMOUNT > 0
+  and APS.INVOICE_ID (+) = AI.INVOICE_ID
+  and PV.VENDOR_ID = AI.VENDOR_ID
+
+SELECT 
+AI.INVOICE_ID
+,AI.INVOICE_NUM
+,AID.ACCOUNTING_DATE
+,aps.*
+FROM ap.AP_INVOICES_ALL ai
+   , ap.ap_invoice_distributions_all 
+   , ap.AP_PAYMENT_SCHEDULES_ALL aps
+WHERE 1=1
+  and ai.org_id = :orgID
+  --and AI.INVOICE_ID in ( 83554, 88740,264498)
+  and AID.INVOICE_ID = AI.INVOICE_ID
+  and aid.ACCOUNTING_DATE < '01.09.2010'
+  and APS.INVOICE_ID(+) = AID.INVOICE_ID
+  and APS.AMOUNT_REMAINING(+) > 0
+
+SELECT 
+aip.invoice_id,
+APS.AMOUNT_REMAINING,
+APS.DISCOUNT_AMOUNT_REMAINING,
+aps.*
+FROM ap.AP_INVOICE_PAYMENTS_ALL aip
+    ,ap.AP_PAYMENT_SCHEDULES_ALL aps
+WHERE 1=1
+  and aip.CHECK_ID =65423-- 79032
+  AND aps.invoice_id(+) = aip.invoice_id
+
+SELECT 
+APS.AMOUNT_REMAINING,
+APS.DISCOUNT_AMOUNT_REMAINING,
+ai.*
+FROM ap.AP_INVOICE_PAYMENTS_ALL aip,
+     ap.AP_INVOICES_ALL ai,
+     ap.AP_CHECKS_ALL ac,
+     ap.AP_PAYMENT_SCHEDULES_ALL aps
+WHERE 1=1
+  --and AI.INVOICE_ID in ( 83554, 88740,264498)
+  and aip.CHECK_ID = 65423--79032
+  and aip.invoice_id(+) = ai.invoice_id
+  AND aip.check_id(+) = ac.check_id
+  AND aps.invoice_id(+) = aip.invoice_id
+  AND aps.payment_num (+)= aip.payment_num
