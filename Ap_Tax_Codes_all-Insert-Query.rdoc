@@ -1,0 +1,93 @@
+declare
+
+  cursor c1 is
+        select 
+            atc.name,
+            atc.tax_type,
+            atc.tax_rate,
+            (select  Fnd_Flex_Ext.get_ccid ('SQLGL', 
+                                                                 'GL#',
+                                                                 (select GSB.CHART_OF_ACCOUNTS_ID from GL.GL_SETS_OF_BOOKS gsb where GSB.SET_OF_BOOKS_ID = 2001) , 
+                                                                 TO_CHAR (SYSDATE, 'DD-MON-YYYY'),
+                                                                 (select '006'||'.'||
+                                                                         gcc.segment2||'.'||
+                                                                         gcc.segment3||'.'||
+                                                                         gcc.segment4||'.'||
+                                                                         gcc.segment5||'.'||
+                                                                         gcc.segment6||'.'||
+                                                                         gcc.segment7||'.'||
+                                                                         gcc.segment8||'.'||
+                                                                         gcc.segment9||'.'||
+                                                                         gcc.segment10
+                                                                    from gl.gl_code_combinations gcc 
+                                                                   where GCC.CODE_COMBINATION_ID = ATC.TAX_CODE_COMBINATION_ID
+                                                                 ) 
+                                                                )
+                                  from   dual )  tax_code_id,
+            ATC.TAX_RECOVERY_RATE,
+            atc.start_date,
+            ATC.AWT_RATE_TYPE,
+            ATC.SUPPRESS_ZERO_AMOUNT_FLAG
+      from  ap.AP_TAX_CODES_ALL atc 
+     where 1=1
+       and ATC.ENABLED_FLAG ='Y'
+       and ATC.INACTIVE_DATE is null
+       and ATC.ORG_ID =142
+       and ATC.TAX_TYPE not in ( 'AWT','KDV')
+            --and ATC.TAX_TYPE = 'TAX_GROUP'
+       and not exists (select 1 from ap.AP_TAX_CODES_ALL atcx where ATCX.NAME = atc.name and atcx.org_id = 4726);
+    
+  l_tax_id number ;
+  
+  begin
+
+       for r1 in c1 loop
+       
+           select Xxxt_Nextval('AP_TAX_CODES_S')
+             into l_tax_id
+             from dual;
+           
+           insert into ap.AP_TAX_CODES_ALL (NAME,
+                                            TAX_ID,
+                                            LAST_UPDATE_DATE,
+                                            LAST_UPDATED_BY,
+                                            TAX_TYPE,
+                                            SET_OF_BOOKS_ID,
+                                            DESCRIPTION,
+                                            TAX_RATE,
+                                            TAX_CODE_COMBINATION_ID,
+                                            LAST_UPDATE_LOGIN,
+                                            CREATION_DATE,
+                                            CREATED_BY,
+                                            ORG_ID,
+                                            TAX_RECOVERY_RATE,
+                                            START_DATE,
+                                            ENABLED_FLAG,
+                                            AWT_RATE_TYPE,
+                                            SUPPRESS_ZERO_AMOUNT_FLAG
+                                            )
+                        values (r1.name,
+                                l_tax_id,
+                                sysdate,
+                                1111,
+                                r1.tax_type,
+                                2001,
+                                null,
+                                r1.tax_rate,
+                                r1.tax_code_id,
+                                -1,
+                                sysdate,
+                                1111,
+                                4726,
+                                r1.tax_recovery_rate,
+                                r1.start_date,
+                                'Y',
+                                r1.awt_rate_type,
+                                r1.suppress_zero_amount_flag
+                                );
+                                
+                commit;                           
+
+           
+       end loop;  
+  end;
