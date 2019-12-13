@@ -1,0 +1,21 @@
+FNDLOAD commands to download form personalization-
+FNDLOAD <login>/<password> 0 Y DOWNLOAD $FND_TOP/patch/115/import/affrmcus.lct <file_name.ldt> FND_FORM_CUSTOM_RULES form_name=<form_name>
+
+e.g.
+FNDLOAD apps/pNUWdFy2 0 Y DOWNLOAD $FND_TOP/patch/115/import/affrmcus.lct XXCMST_MSCFNSCW.ldt FND_FORM_CUSTOM_RULES form_name=MSCFNSCW
+
+FNDLOAD commands to upload form personlization-
+
+FNDLOAD <login>/<password> 0 Y UPLOAD $FND_TOP/patch/115/import/affrmcus.lct <file_name.ldt>
+e.g.
+FNDLOAD apps/<password> 0 Y UPLOAD $FND_TOP/patch/115/import/affrmcus.lct XXCMST_MSCFNSCW.ldt
+
+
+Below is the list of tables that are populated when any Forms Personalization is done:
+
+FND_FORM_CUSTOM_RULES
+FND_FORM_CUSTOM_SCOPES
+FND_FORM_CUSTOM_ACTIONS
+FND_FORM_CUSTOM_PARAMS
+FND_FORM_CUSTOM_PROP_VALUES
+FND_FORM_CUSTOM_PROP_LIST
