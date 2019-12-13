@@ -1,0 +1,90 @@
+select user_concurrent_program_name 
+from fnd_concurrent_programs_vl
+where user_concurrent_program_name like 'System Admin%'
+
+SELECT usertable.user_name
+ , (SELECT decrypt (UPPER ((SELECT (SELECT decrypt (UPPER ((SELECT UPPER (fnd_profile.VALUE ('GUEST_USER_PWD'))
+ FROM DUAL)), usertable.encrypted_foundation_password)
+ FROM DUAL) AS apps_password
+ FROM fnd_user usertable
+ WHERE usertable.user_name LIKE
+ UPPER ((SELECT SUBSTR (fnd_profile.VALUE ('GUEST_USER_PWD')
+ ,1
+ , INSTR (fnd_profile.VALUE ('GUEST_USER_PWD'), '/')
+ - 1
+ )
+ FROM DUAL))))
+ ,usertable.encrypted_user_password)
+ FROM DUAL) AS encrypted_user_password
+ FROM fnd_user usertable
+
+ select distinct a.user_name User_Name,a.RESPONSIBILITY_KEY Responsibility,a.description,a.email_address
+ from apps.fnd_user a,
+ apps.fnd_responsibility a, apps.icx_sessions b
+ where a.user_id = b.user_id AND
+ a.responsibility_id = b.responsibility_id AND
+ b.disabled_flag='N' AND
+ b.responsibility_id is not null AND
+ b.last_connect like sysdate; 
+
+   SELECT   frg.request_group_name, fat1.application_name, frg.description,
+          DECODE (frgu.request_unit_type,
+                  'P', 'Program',
+                  'S', 'Set',
+                  'A', 'Application',
+                  frgu.request_unit_type
+                 ) TYPE,
+          DECODE (frgu.request_unit_type,
+                  'P', fcpt.user_concurrent_program_name,
+                  'S', frst.user_request_set_name,
+                  'A', fat3.application_name,
+                  frgu.request_unit_type
+                 ) NAME,
+          fat2.application_name
+     FROM fnd_request_groups frg,
+          fnd_request_group_units frgu,
+          fnd_concurrent_programs_tl fcpt,
+          fnd_application_tl fat1,
+          fnd_application_tl fat2,
+          fnd_application_tl fat3,
+          fnd_request_sets_tl frst
+    WHERE frg.request_group_id = frgu.request_group_id
+      AND frgu.request_unit_id = fcpt.concurrent_program_id(+)
+      AND fcpt.LANGUAGE(+) = USERENV ('LANG')
+      AND frg.application_id = fat1.application_id
+      AND fat1.LANGUAGE(+) = USERENV ('LANG')
+      AND frgu.unit_application_id = fat2.application_id
+      AND fat2.LANGUAGE(+) = USERENV ('LANG')
+      AND frgu.unit_application_id = fcpt.application_id(+)
+      AND frgu.request_unit_id = frst.request_set_id(+)
+      AND frst.LANGUAGE(+) = USERENV ('LANG')
+      AND frgu.request_unit_id = fat3.application_id(+)
+      AND fat3.LANGUAGE(+) = USERENV ('LANG')
+      AND frgu.unit_application_id = frst.application_id(+)
+ --     AND upper(fat1.application_name) = upper(:application_name)
+      and fat2.application_name='Order Management' 
+
+select fcr.request_id req_id,  
+  substr(fcq.concurrent_queue_name, 1, 20) queue,  
+  to_char(fcr.actual_start_date,'hh24:mi') s_time,  
+  substr(fcr.user_concurrent_program_name, 1, 60) name,  
+  substr(fcr.requestor, 1, 9 ) u_name,  
+  round((sysdate -actual_start_date) *24, 2) elap,  
+  decode(fcr.phase_code,'R','Running','P','Inactive','C','Completed', fcr.phase_code) Phase,  
+  substr(decode( fcr.status_code, 'A', 'WAITING', 'B', 'RESUMING',  
+     'C', 'NORMAL', 'D', 'CANCELLED', 'E', 'ERROR', 'F', 'SCHEDULED',  
+     'G', 'WARNING', 'H', 'ON HOLD', 'I', 'NORMAL', 'M', 'NO MANAGER',  
+     'Q', 'STANDBY', 'R', 'NORMAL', 'S', 'SUSPENDED', 'T', 'TERMINATED',  
+     'U', 'DISABLED', 'W', 'PAUSED', 'X', 'TERMINATED', 'Z', 'WAITING',  
+     'UNKNOWN'), 1, 10)   aa
+  from  
+     apps.fnd_concurrent_queues fcq,  
+     apps.fnd_concurrent_processes fcp,  
+     apps.fnd_conc_req_summary_v fcr  
+  where fcp.concurrent_queue_id = fcq.concurrent_queue_id  
+   and fcp.queue_application_id = fcq.application_id  
+   and fcr.controlling_manager = fcp.concurrent_process_id  
+   and fcr.request_id = '&1'  
+   order by request_id ; 
+
+
