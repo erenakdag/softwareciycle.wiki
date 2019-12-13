@@ -1,0 +1,41 @@
+select     
+        rsl.SOURCE_DOCUMENT_CODE Kaynak_Tipi,
+        rsl.shipment_line_status_code Durum,
+        to_date(rsh.CREATION_DATE,'DD.MM.RRRR') Oluþturma_Tarihi,
+           rsh.RECEIPT_NUM Teslim_Alma_No,
+        porh.REQUISITION_HEADER_ID, 
+        porh.SEGMENT1 Talep_No, 
+        porh.ATTRIBUTE4 Fatura_No, 
+        porh.ATTRIBUTE13 Tip,
+        porl.ITEM_ID Stok_id, 
+        msi.SEGMENT1,
+        msi.SEGMENT2,
+        msi.SEGMENT3, 
+        porl.ITEM_DESCRIPTION Stok_adi, 
+        porl.QUANTITY Miktar, 
+        porl.QUANTITY_CANCELLED Iptal_Edilen, 
+        porl.QUANTITY_RECEIVED Teslim_Alýnan,
+        porl.SOURCE_ORGANIZATION_ID Kaynak_org, 
+        (select hao.NAME from hr_all_organization_units hao where hao.ORGANIZATION_ID = porl.SOURCE_ORGANIZATION_ID) Kaynak, 
+        porl.DESTINATION_ORGANIZATION_ID Hedef_org, 
+        (select hao.NAME from hr_all_organization_units hao where hao.ORGANIZATION_ID = porl.DESTINATION_ORGANIZATION_ID) Hedef 
+from
+po_requisition_headers_all porh, 
+po_requisition_lines_all porl,
+mtl_system_items msi,
+rcv_shipment_lines rsl,
+rcv_shipment_headers rsh,
+hr_all_organization_units hao 
+where porh.REQUISITION_HEADER_ID = porl.REQUISITION_HEADER_ID
+and porl.SOURCE_ORGANIZATION_ID = msi.ORGANIZATION_ID
+and porl.ITEM_ID = msi.INVENTORY_ITEM_ID
+and rsh.SHIPMENT_HEADER_ID = rsl.SHIPMENT_HEADER_ID
+and rsl.requisition_line_id(+) = porl.requisition_line_id
+and rsh.CREATION_DATE >= '01.01.2009'--xxxt_miktardenge_prm.get_first_date
+and rsh.CREATION_DATE < '14.01.2009'--xxxt_miktardenge_prm.get_last_date + 1
+and rsh.ORGANIZATION_ID = hao.ORGANIZATION_ID
+and (hao.name not like 'Lacoste%' AND hao.organization_id not in (105,106) OR hao.organization_id = 2583)
+and rsh.SHIPMENT_HEADER_ID in (1455071,
+ 1455091,
+ 1455092,
+ 1455093)
