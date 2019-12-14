@@ -1,0 +1,274 @@
+PROCEDURE CREATE_rcv ( errbuf OUT VARCHAR2,
+retcode OUT VARCHAR2,
+p_satis_sip_no VARCHAR2,
+p_ss_no  VARCHAR2 DEFAULT NULL,
+p_sevk_yeri NUMBER DEFAULT NULL,
+p_stok_yeri VARCHAR2 DEFAULT NULL)
+IS
+
+l_group_id  NUMBER;
+l_header_id  NUMBER;
+
+l_user_id NUMBER;
+l_agent_id NUMBER;
+
+l_request_id NUMBER;
+
+l_receipt_num NUMBER;
+
+l_teslim_durum VARCHAR2(10);
+
+l_ss_no VARCHAR2(40);
+
+ l_phase_out        VARCHAR2 (100);
+ l_status_out       VARCHAR2 (100);
+ l_dev_phase_out    VARCHAR2 (100);
+ l_dev_status_out   VARCHAR2 (100);
+ l_message_out      VARCHAR2 (1000);
+
+Cursor receipts_header is 
+SELECT DISTINCT rer.vendor_id,
+rer.PO_NUMBER,rer.po_header_id, rer.TO_ORGANIZATION_ID, rer.RECEIPT_SOURCE_CODE,
+rer.expected_receipt_date, rer.ORDER_TYPE_CODE
+                        FROM apps.rcv_enter_receipts_po_v rer 
+                       WHERE rer.SOURCE_type_code ='VENDOR'
+                         AND rer.ORDER_TYPE ='STANDARD'
+                         AND rer.ORDER_TYPE_CODE = 'PO'
+                         AND ((NVL (rer.closed_code, 'OPEN') NOT IN 
+                                                               ('CLOSED', 'CLOSED FOR RECEIVING') 
+                              ) 
+                             ) 
+                         AND (rer.to_organization_id  = NVL(p_sevk_yeri,2365))
+                         AND rer.PO_NUMBER = NVL(p_ss_no,l_ss_no) ;
+
+Cursor receipts_lines(p_po_header_id NUMBER) is 
+SELECT rer.po_header_id,rer.po_line_id, rer.po_line_location_id,
+rer.TO_ORGANIZATION_ID, rer.expected_receipt_date, rer.item_id , 
+rer.ordered_qty, rer.PRIMARY_UOM, rer.SHIP_TO_LOCATION_ID
+                        FROM apps.rcv_enter_receipts_po_v rer 
+                       WHERE rer.SOURCE_type_code ='VENDOR'
+                         AND rer.ORDER_TYPE ='STANDARD'
+                         AND rer.ORDER_TYPE_CODE = 'PO'
+                         AND ((NVL (rer.closed_code, 'OPEN') NOT IN 
+                                                               ('CLOSED', 'CLOSED FOR RECEIVING') 
+                              ) 
+                             ) 
+                         AND (rer.to_organization_id  = NVL(p_sevk_yeri,2365))
+                         AND rer.PO_header_id = p_po_header_id;
+
+BEGIN
+
+   SELECT fu.EMPLOYEE_ID, fu.user_id
+     INTO l_agent_id, l_user_id
+     FROM FND_USER fu
+     WHERE fu.USER_ID = Fnd_Profile.Value('USER_ID');  
+     
+BEGIN
+
+    SELECT teslim_durum, x.ss_no 
+    INTO l_teslim_durum, l_ss_no
+    FROM xxer.XXER_PO_TES_FAT x ---Custom Table rcv transaction control 
+    WHERE x.SATIS_SIP_NO = p_satis_sip_no
+    AND x.org_id= Fnd_Profile.Value('ORG_ID');
+   
+ Exception when no_data_found then
+  retcode := 2;
+  Fnd_File.Put_Line(Fnd_File.Log, 'Purchase Order did not create ! ');
+  RAISE;
+        
+ END;
+
+IF l_teslim_durum IS NULL AND Fnd_Profile.Value('ORG_ID') = 142 THEN
+
+For c1 in receipts_header LOOP
+
+        SELECT PO.RCV_INTERFACE_GROUPS_S.NEXTVAL
+        INTO    l_group_id  
+        FROM DUAL ;
+        
+        SELECT rcv_headers_interface_s.nextval 
+        INTO    l_header_id  
+        FROM DUAL ;
+      /*  
+        SELECT rp.NEXT_RECEIPT_NUM 
+        INTO l_receipt_num
+        FROM rcv_parameters rp
+        WHERE rp.ORGANIZATION_ID = NVL(p_sevk_yeri,2365)
+        FOR UPDATE;
+        
+        Update rcv_parameters rp
+        SET next_receipt_num = l_receipt_num + 1
+        WHERE rp.ORGANIZATION_ID = NVL(p_sevk_yeri,2365);
+        
+        COMMIT; */
+        
+    INSERT INTO RCV_HEADERS_INTERFACE
+        (HEADER_INTERFACE_ID,
+        GROUP_ID,
+        PROCESSING_STATUS_CODE,
+        RECEIPT_SOURCE_CODE,
+        TRANSACTION_TYPE,
+        --RECEIPT_NUM,
+        VENDOR_ID,
+        AUTO_TRANSACT_CODE,
+        LAST_UPDATE_DATE,
+        LAST_UPDATED_BY,
+        LAST_UPDATE_LOGIN,
+        CREATION_DATE,
+        CREATED_BY,
+        SHIP_TO_ORGANIZATION_ID,
+        EXPECTED_RECEIPT_DATE,
+        SHIPPED_DATE,
+        EMPLOYEE_ID,
+        VALIDATION_FLAG
+        )
+        VALUES(
+        l_header_id , --HEADER_INTERFACE_ID
+        l_group_id, --GROUP_ID
+        'PENDING', --PROCESSING_STATUS_CODE
+        c1.RECEIPT_SOURCE_CODE,-- rcv_enter_receipts_v.receipt_source_code,--'INTERNAL ORDER', --RECEIPT_SOURCE_CODE
+        'NEW', --TRANSACTION_TYPE
+      --  l_receipt_num,
+        c1.vendor_id,
+        'DELIVER', --AUTO_TRANSACT_CODE
+        SYSDATE, --LAST_UPDATE_DATE
+        Fnd_Profile.Value('USER_ID'), --LAST_UPDATE_BY
+        Fnd_Profile.Value('LOGIN_ID'), --LAST_UPDATE_LOGIN
+        SYSDATE, --CREATION_DATE
+        Fnd_Profile.Value('USER_ID'), --CREATED_BY
+        c1.to_organization_id,
+        c1.expected_receipt_DATE,-- rcv_enter_receipts_v.SHIPPED_DATE,
+        c1.expected_receipt_date,-- rcv_enter_receipts_v.SHIPPED_DATE,
+        l_agent_id, --c1.EMPLOYEE_ID,-- rcv_enter_receipts_v.DELIVER_TO_PERSON_ID,
+        'Y' --VALIDATION_FLAG
+       );
+    
+FOR c2 in receipts_lines(c1.po_header_id) LOOP 
+
+INSERT INTO RCV_TRANSACTIONS_INTERFACE
+(INTERFACE_TRANSACTION_ID,
+GROUP_ID,
+LAST_UPDATE_DATE,
+LAST_UPDATED_BY,
+CREATION_DATE,
+CREATED_BY,
+LAST_UPDATE_LOGIN,
+VENDOR_ID,
+TRANSACTION_TYPE,
+TRANSACTION_DATE,
+PROCESSING_STATUS_CODE,
+PROCESSING_MODE_CODE,
+TRANSACTION_STATUS_CODE,
+QUANTITY,
+UNIT_OF_MEASURE,
+INTERFACE_SOURCE_CODE,
+ITEM_ID,
+EMPLOYEE_ID,
+AUTO_TRANSACT_CODE,
+SHIP_TO_LOCATION_ID,
+RECEIPT_SOURCE_CODE,
+TO_ORGANIZATION_ID,
+SOURCE_DOCUMENT_CODE,
+PO_HEADER_ID,
+PO_LINE_ID,
+PO_LINE_LOCATION_ID,
+DESTINATION_TYPE_CODE,
+DELIVER_TO_PERSON_ID,
+LOCATION_ID,
+DELIVER_TO_LOCATION_ID,
+SUBINVENTORY,
+EXPECTED_RECEIPT_DATE,
+SHIPPED_DATE,
+HEADER_INTERFACE_ID,
+VALIDATION_FLAG
+)
+VALUES(
+         rcv_transactions_interface_s.nextval, -- INTERFACE_TRANSACTION_ID 
+       l_group_id, --GROUP_ID
+       SYSDATE, --LAST_UPDATE_DATE
+       l_user_id, --LAST_UPDATED_BY
+       SYSDATE, --CREATION_DATE
+       l_user_id, --CREATED_BY
+       Fnd_Profile.Value('LOGIN_ID'), --LAST_UPDATE_LOGIN
+       c1.vendor_id,
+       'RECEIVE', --TRANSACTION_TYPE
+       c2.expected_receipt_DATE,-- rcv_enter_receipts_v.SHIPPED_DATE,
+       'PENDING', --PROCESSING_STATUS_CODE
+       'BATCH', --PROCESSING_MODE_CODE
+       'PENDING', --TRANSACTION_STATUS_CODE
+       c2.ordered_qty,-- rcv_enter_receipts_v.ORDERED_QTY ,--1, --QUANTITY
+       c2.primary_uom, --UNIT_OF_MEASURE
+       'RCV', --INTERFACE_SOURCE_CODE
+       c2.ITEM_ID,-- rcv_enter_receipts_v.ITEM_ID,-- 12369, --ITEM_ID
+       l_agent_id,-- rcv_enter_receipts_v.DELIVER_TO_PERSON_ID,-- 3320, --EMPLOYEE_ID
+       'DELIVER', --AUTO_TRANSACT_CODE
+       c2.SHIP_TO_LOCATION_ID,-- rcv_enter_receipts_v.SHIP_TO_LOCATION_ID,--     148, --SHIP_TO_LOCATION_ID
+       c1.RECEIPT_SOURCE_CODE,-- rcv_enter_receipts_v.RECEIPT_SOURCE_CODE,--'INTERNAL ORDER', --RECEIPT_SOURCE_CODE
+       c2.to_organization_id,-- rcv_enter_receipts_v.TO_ORGANIZATION_ID,-- 108, --TO_ORGANIZATION_ID
+       c1.order_TYPE_CODE,-- rcv_enter_receipts_v.ORDER_TYPE_CODE ,-- 'REQ', --SOURCE_DOCUMENT_CODE
+       c2.po_HEADER_ID,
+       c2.po_LINE_ID,-- rcv_enter_receipts_v.REQ_LINE_ID,--         862962, --REQUISITION_LINE_ID
+       c2.po_LINE_LOCATION_ID,-- rcv_enter_receipts_v.REQ_DISTRIBUTION_ID,-- 864394, --REQ_DISTRIBUTION_ID
+       'INVENTORY', --DESTINATION_TYPE_CODE
+       l_agent_id,-- rcv_enter_receipts_v.DELIVER_TO_PERSON_ID,-- 3320, --DELIVER_TO_PERSON_ID
+       c2.SHIP_TO_LOCATION_ID,-- rcv_enter_receipts_v.SHIP_TO_LOCATION_ID,-- 148, --LOCATION_ID
+       c2.SHIP_TO_LOCATION_ID,--rcv_enter_receipts_v.SHIP_TO_LOCATION_ID,--148, --DELIVER_TO_LOCATION_ID
+       p_stok_yeri,
+       c2.expected_receipt_DATE,-- rcv_enter_receipts_v.SHIPPED_DATE,
+       c2.expected_receipt_DATE,--rcv_enter_receipts_v.SHIPPED_DATE,-- SYSDATE, --SHIPPED_DATE
+       rcv_headers_interface_s.currval, --HEADER_INTERFACE_ID
+       'Y');
+END LOOP;           
+    COMMIT;
+
+    fnd_global.apps_initialize(l_user_id,50248,201,null,null);
+ 
+   l_request_id := FND_REQUEST.SUBMIT_REQUEST(
+    'PO',
+    'RVCTP',
+    'Otomatik Teslim Alma',
+    '',
+    FALSE,
+    'BATCH',    
+    l_group_id);
+    
+    COMMIT;
+  
+     IF fnd_concurrent.wait_for_request (l_request_id,
+                                                5,
+                                                0,
+                                                l_phase_out,
+                                                l_status_out,
+                                                l_dev_phase_out,
+                                                l_dev_status_out,
+                                                l_message_out
+                                               )
+            THEN
+               IF l_dev_phase_out = 'COMPLETE'
+                  AND (l_dev_status_out = 'NORMAL')
+               THEN
+                  fnd_file.put_line
+                     (fnd_file.LOG,
+                     ' Rcv Request successfully completed. '
+                     );
+               ELSE
+                  fnd_file.put_line
+                     (fnd_file.LOG,
+                      'Rcv Request error ' || l_dev_status_out 
+                     );
+               END IF;
+            END IF;
+
+END LOOP;
+
+ELSE
+
+retcode :=1;
+
+END IF;
+
+EXCEPTION WHEN OTHERS THEN
+retcode :=2;
+Fnd_File.Put_Line(Fnd_File.Log,'Error !');
+
+END;
