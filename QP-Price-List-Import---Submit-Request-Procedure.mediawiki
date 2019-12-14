@@ -1,0 +1,37 @@
+Procedure Price_List_Import(P_Resp_Id Number,P_User_Id Number,P_Process_Id Number,p_Entity_Name VarChar2 )
+Is
+
+V_Request_Id Number;
+s_App_Id Number;
+
+   Begin
+   select application_ID 
+   into s_App_Id
+   from FND_RESPONSIBILITY_vl z
+   where RESPONSIBILITY_ID=P_Resp_Id;
+
+        Fnd_Global.Apps_Initialize(
+          P_User_Id,
+          P_Resp_Id,
+          s_App_Id ); 
+
+        V_Request_Id:= Apps.Fnd_Request.Submit_Request ('QP'                        -- Application
+                                                     ,'QPXVBLK'                     -- Program
+                                                     ,'Price List Update'           -- Description
+                                                      ,''                           -- Start_Time
+                                                      ,False   --???-               -- Sub_Request
+                                                      ,'PRL'--p_entity_type
+                                                      ,p_Entity_Name
+                                                      ,NULL--p_process_id
+                                                      ,NULL
+                                                      ,'Y'
+                                                      ,5
+                                                      ,NULL
+                                                      ,NULL		                    
+                                                      ,'Y');    
+			-- Parameters PRL, ACITY STORE SALES PROCE LIST, , , Y, 1, , , Y
+
+DBMS_OUTPUT.PUT_LINE(' Submit Request ID : ' ||  V_Request_Id);
+   End;
+end ;
+/
