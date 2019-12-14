@@ -1,0 +1,69 @@
+DECLARE
+CURSOR rec
+ IS
+ SELECT xit.inventory_item_id, xit.new_category_id, xit.old_category_id
+ FROM xxer.xxer_items_temp xit where set_process_id=3000; --Custom Table 
+ 
+   l_msg_index_out                                   NUMBER;
+   l_error_message                                   VARCHAR2 (2000);
+   l_return_status                                   VARCHAR2 (200);
+   x_return_status                                   VARCHAR2 (200);
+   l_error_code                                      NUMBER;
+   l_msg_count                                       NUMBER;
+   x_msg_count                                       NUMBER;
+   l_msg_data                                        VARCHAR2 (250);
+   x_msg_data                                        VARCHAR2 (250);
+   l_category_id                                     NUMBER;
+   l_category_set_id                                 NUMBER;
+   l_inventory_item_id                               NUMBER;
+   l_organization_id                                 NUMBER;
+   l_old_category_id                                 NUMBER;
+BEGIN
+
+ FOR aa IN rec LOOP
+ 
+    inv_item_category_pub.update_category_assignment (p_api_version                 => 1.0
+                                                   , p_init_msg_list               => fnd_api.g_false
+                                                   , p_commit                      => fnd_api.g_true
+                                                   , x_return_status               => l_return_status
+                                                   , x_errorcode                   => l_error_code
+                                                   , x_msg_count                   => l_msg_count
+                                                   , x_msg_data                    => l_msg_data
+                                                   , p_category_id                 => aa.new_category_id
+                                                   , p_category_set_id             => 1100000023 --Category_set_id
+                                                   , p_inventory_item_id           => aa.inventory_item_id 
+                                                   , p_organization_id             => 111 
+                                                   , p_old_category_id             => aa.old_category_id
+                                                    );
+
+    IF x_return_status <> fnd_api.g_ret_sts_success
+   THEN
+      FOR i IN 1 .. x_msg_count
+      LOOP
+         apps.fnd_msg_pub.get (p_msg_index                   => i
+                             , p_encoded                     => fnd_api.g_false
+                             , p_data                        => x_msg_data
+                             , p_msg_index_out               => l_msg_index_out
+                              );
+
+          IF l_error_message IS NULL
+         THEN
+            l_error_message                                          := SUBSTR (x_msg_data, 1, 250);
+         ELSE
+            l_error_message                                          :=
+                                                                      l_error_message || ' /' || SUBSTR (x_msg_data, 1, 250);
+         END IF;
+      END LOOP;
+
+       DBMS_OUTPUT.put_line ('*****************************************');
+      DBMS_OUTPUT.put_line ('API ERROR: ' || l_error_message);
+      DBMS_OUTPUT.put_line ('*****************************************');
+   ELSE
+      DBMS_OUTPUT.put_line ('*****************************************');
+      DBMS_OUTPUT.put_line ('Category Updated: ' || aa.inventory_item_id || ' Successfull!');
+      DBMS_OUTPUT.put_line ('*****************************************');
+   END IF;
+   
+  END LOOP;
+END;
+/
