@@ -1,0 +1,35 @@
+select 'AR' modul
+       ,null                   
+       ,rct.trx_number         AR_Invoice
+       ,RCTL.QUANTITY_INVOICED Invoiced_Quantity
+       ,RCTL.QUANTITY_CREDITED Quantity_Credited
+ from ar.ra_customer_trx_lines_all rctl
+     ,ar.ra_customer_trx_all rct where 1=1
+  and rctl.org_id = :org
+  and RCTL.INVENTORY_ITEM_ID = 1403902
+  and RCTL.LINE_TYPE = 'LINE'
+  and RCT.CUSTOMER_TRX_ID = RCTL.CUSTOMER_TRX_ID
+  and RCT.TRX_DATE >= :date1 --parameter1
+  and RCT.TRX_DATE <  :date2 --parameter2
+union all
+SELECT 'AP' Modul 
+       ,ai.invoice_num         AP_InvoiceNum
+       ,RCT.TRX_NUMBER         AR_InvoiceNum
+       ,-1*RCTL.QUANTITY_INVOICED faturaAdet
+       ,-1*RCTL.QUANTITY_CREDITED creditAdet
+  from AP.AP_INVOICE_DISTRIBUTIONS_ALL aid
+      ,ap.ap_invoices_all ai
+      ,ar.ra_customer_trx_lines_all rctl
+      ,ar.ra_customer_trx_all rct
+where 1=1 
+   and AI.ORG_ID = :org
+   and AID.ACCOUNTING_DATE >= :date1 -- parameter1
+   and AID.ACCOUNTING_DATE <  :date1 -- parameter2
+   and AID.REFERENCE_1 is not null
+   and AID.INVOICE_ID = AI.INVOICE_ID
+  and RCTL.CUSTOMER_TRX_LINE_ID =  to_number(AID.REFERENCE_1)
+  and RCTL.INVENTORY_ITEM_ID = 1403902 --inventory_item_id
+  and RCTL.LINE_TYPE = 'LINE'
+  and RCT.CUSTOMER_TRX_ID = RCTL.CUSTOMER_TRX_ID
+  and RCT.TRX_DATE >= :date1
+  and RCT.TRX_DATE <  :date2
