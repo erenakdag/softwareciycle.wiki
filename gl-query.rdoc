@@ -1,0 +1,40 @@
+select  GJH.JE_HEADER_ID
+      , GJH.PERIOD_NAME
+      , GJH.DOC_SEQUENCE_VALUE
+      , GJL.GL_SL_LINK_ID
+      , to_number(gjl.reference_2) invoice_id 
+      , to_number(gjl.reference_3) check_id
+      , to_number(gjl.reference_4) check_number
+      , to_number(gjl.reference_5) invoice_num
+      , to_number(gjl.reference_9) invoice_payment_id
+      , case when  gjh.je_source  = 'Payables' then  
+             case when gjh.je_category  = 'Payments'          then to_date('01.04.2011', 'dd.mm.yyyy')  
+                  when gjh.je_category  = 'Purchase Invoices' then to_date('01.01.2011','dd.mm.yyyy')
+             end
+        end Detay
+      , gjh.je_category 
+      , GJC.USER_JE_CATEGORY_NAME  
+      , gjh.je_source 
+      , GJS.USER_JE_SOURCE_NAME 
+      , gjh.default_effective_date
+      , gjl.code_combination_id
+      , gcc.segment1||'.'||gcc.segment2||'.'||gcc.segment3||'.'||gcc.segment4||'.'||gcc.segment5||'.'||gcc.segment6||'.'||gcc.segment7||'.'||gcc.segment8||'.'||gcc.segment9||'.'||gcc.segment10 hesap
+      , gjl.*
+  from  gl.gl_je_headers gjh, gl.gl_je_lines gjl 
+      , gl.gl_je_sources_tl gjs
+      , gl.gl_je_categories_tl gjc
+      , gl.gl_code_combinations gcc
+ WHERE GJH.JE_HEADER_ID in ( 
+ --1051914,
+ 1162369
+ )
+   and gjh.je_header_id            = gjl.je_header_id
+   AND gjh.actual_flag             = 'A'
+   AND gjs.je_source_name(+)       = gjh.je_source
+   and GJS.LANGUAGE (+)            = 'TR'
+   AND gjc.je_category_name(+)     = gjh.je_category
+   and GJC.LANGUAGE (+)            = 'TR' 
+   AND gjh.default_effective_date >= '01.01.2011' --        xxxt_miktardenge_prm.get_first_date
+   AND gjh.default_effective_date <  '01.04.2011' --        xxxt_miktardenge_prm.get_last_date + 1
+   AND gcc.code_combination_id     = gjl.code_combination_id
+   AND gjh.set_of_books_id         = fnd_profile.VALUE ('GL_SET_OF_BKS_ID')
