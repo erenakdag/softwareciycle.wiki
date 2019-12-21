@@ -1,6 +1,6 @@
 SELECT 'AP' modul,
-       INV.INVOICE_DATE fatura_tarihi,
-       inv.creation_date olusturma_tarihi,
+       INV.INVOICE_DATE invoice_dat,
+       inv.creation_date inv_creation_date,
        INV.INVOICE_NUM fatura_no,
  Decode(inv.org_id ,105, inv.attribute5,106, inv.attribute9,NULL) inv_amount,
  at.name vade,
