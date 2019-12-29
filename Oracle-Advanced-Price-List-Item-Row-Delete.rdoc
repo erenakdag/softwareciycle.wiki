@@ -40,7 +40,7 @@ gpr_price_list_rec.list_type_code := 'PRL';
 gpr_price_list_rec.description := ''; -- price List Definition
 gpr_price_list_rec.operation := qp_globals.g_opr_update;
 
--- Fiyat Listesi Records Siliniyor
+--
 
 FOR bb IN aa LOOP
 
