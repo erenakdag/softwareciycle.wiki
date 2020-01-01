@@ -1,0 +1,34 @@
+  SELECT   DISTINCT
+            TO_DATE (HED1.CREATION_DATE, 'dd.MM.RRRR') Creation_date,
+            lin1.SOURCE_ORGANIZATION_ID,
+            hed1.SEGMENT1 Request_Number,
+            hr1.name Sender_name,
+            hr2.name Receiver_name,
+            (SELECT   ord.order_number || ' - ' || ord.attribute1
+               FROM   ont.OE_ORDER_HEADERS_all ord
+              WHERE       ord.CANCELLED_FLAG = 'N'
+                      AND ord.SOURCE_DOCUMENT_ID = hed1.REQUISITION_HEADER_ID
+                      AND ord.org_id = ood.operating_unit)
+               Order_Number,
+             (SELECT   DISTINCT wnd.name || ' - ' || wnd.STATUS_CODE
+               FROM   ont.OE_ORDER_HEADERS_all ord,
+                      wsh.wsh_delivery_details wdd,
+                      wsh.wsh_delivery_assignments wda,
+                      wsh.wsh_new_deliveries wnd
+              WHERE       ord.CANCELLED_FLAG = 'N'
+                      AND ord.SOURCE_DOCUMENT_ID = hed1.REQUISITION_HEADER_ID
+                      AND ord.org_id = ood.operating_unit
+                      AND wdd.source_header_id = ord.HEADER_ID
+                      AND wda.delivery_detail_id = wdd.delivery_detail_id
+                      AND wnd.DELIVERY_ID = WDA.DELIVERY_ID) Shipment_number
+     FROM   po.po_requisition_headers_all hed1,
+            po.po_requisition_lines_all lin1,
+            hr.hr_all_organization_units hr1,
+            hr.hr_all_organization_units hr2,
+            apps.org_organization_definitions ood
+    WHERE   1 = 1 AND lin1.REQUISITION_HEADER_ID = hed1.REQUISITION_HEADER_ID
+     AND TO_DATE (HED1.CREATION_DATE, 'dd.MM.RRRR') BETWEEN '29.10.2013'--XXER_DISCO_GENEL.GET_D_PARAM1 ()AND  SYSDATE + 1
+            AND hr1.organization_ID = lin1.SOURCE_ORGANIZATION_ID
+            AND hr2.LOCATION_ID = lin1.DELIVER_TO_LOCATION_ID
+            AND hr1.organization_id = ood.organization_id
+            and LIN1.SOURCE_ORGANIZATION_ID=:p_organization_id
