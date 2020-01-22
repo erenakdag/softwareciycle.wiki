@@ -1,0 +1,66 @@
+Step 1: Get the Pluggable database name and service name.
+As I just mentioned that the HR schema in Oracle 12c is placed in the user pluggable database thus to unlock it we need to get the name of the pluggable database. In order to do so first log on to your database as sys user
+
+C:\>  sqlplus /  as  sysdba
+
+In Oracle 12c when we do not specify any service, container or the name of any pluggable database then oracle by default connects us to the Root Container database which always has CBD$ROOT name. You can check whether you are connected to a Root CBD or any Pluggable Database by checking the value of con_name (Connection name) parameter.
+
+SQL> SHOW  con_name;
+
+To find out the name of all the pluggable databases available in your system you can query v$pbds view.
+
+SQL> SELECT  name,  con_id  FROM  v$pdbs;
+
+Step 2: Update tnsname.ora file
+In the second step we will update tnsname.ora file and make a TNS alias for our pluggable database. In simple words we will just make an entry for our pluggable database in tnsname.ora file so that while establishing a connection listener can find the proper service and can establish connection between client and database.
+
+This step is required just to connect hassle free with HR user after unlocking it.
+
+First open up your TNS file. This file normally resides in the ORACLE HOME\NETWORK\ADMIN directory.
+
+Remember in my case the name of the pluggable database is “PDBORCL” and the service name is also “pdborcl”. I will use this information to add an entry in my tnsname.ora file. 
+
+Before making any changes in the tnsname.ora file I would suggest you to make its duplicate copy as a backup.
+
+PDBORCL =
+  (DESCRIPTION =
+   (ADDRESS = (PROTOCOL = TCP)(HOST = localhost)(PORT = 1521))
+   (CONNECT_DATA =
+    (SERVER = DEDICATED)
+    (SERVICE_NAME = pdborcl)
+   )
+  )
+Step3: Switch the container from CBD$ROOT to PDBORCL
+As I mentioned at the starting of this blog that in Oracle database 12c the HR sample schema is the part of the pluggable database thus in order to unlock it we need to switch the container from Root CBD to Pluggable PDB (pdborcl). 
+
+Moreover, to switch the container first you need to log on to your database using sys user again
+
+C:\>  sqlplus  /  as  sysdba
+
+After log in as sys you can use “Alter Session” DDL command to switch the container
+
+SQL>  ALTER  SESSION  SET  CONTAINER  =  pdborcl;
+
+You can use con_name parameter to verify whether you have successfully changed the container or not.
+
+SQL>  SHOW  con_name;
+
+Step 4: Open the pluggable database PDBORCL
+As we already know that to perform any DDL such as ALTER USER command, the database needs to be opened and by default pluggable database should be in MOUNT state.
+
+You can check the present open mode of pluggable database using v$pdbs view.
+
+SQL>  SELECT  name,  open_mode  FROM  v$pdbs;
+
+Furthermore, if the pluggable database PDBORCL is in the MOUNT state then you can use ALTER PLUGGABLE DATABASE ddl command to open it.
+
+SQL>  ALTER  PLUGGABLE  DATABASE  open;
+Step 5: Unlock the HR user
+Now you are all set to unlock your HR user as we are done with all the necessary settings. Next in order to unlock your HR user you have to use ALTER USER DDL command
+
+SQL> ALTER  USER  hr  IDENTIFIED  BY  hr  ACCOUNT  unlock;
+
+Step 6: Log in to your database using HR user
+Unlike the earlier versions of Oracle database, 12c requires you to provide service name along with the login credentials of the HR user. The service entry which we created in tnsname.ora file can be specified here using @ sign followed by the username and password in the connection string.
+
+SQL>  conn  hr/hr  @pdborcl;
